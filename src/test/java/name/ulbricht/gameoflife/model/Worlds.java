@@ -3,23 +3,23 @@ package name.ulbricht.gameoflife.model;
 import java.util.ArrayList;
 
 /// Worlds used by several tests.
-final class Worlds {
+public final class Worlds {
 
-    static final Generation BLINKER = of("OOO");
+    public static final Generation BLINKER = of("OOO");
 
-    static final Generation GLIDER = of("""
+    public static final Generation GLIDER = of("""
             .O.
             ..O
             OOO
             """);
 
-    static final Generation R_PENTOMINO = of("""
+    public static final Generation R_PENTOMINO = of("""
             .OO
             OO.
             .O.
             """);
 
-    static final Generation GOSPER_GLIDER_GUN = of("""
+    public static final Generation GOSPER_GLIDER_GUN = of("""
             ........................O...........
             ......................O.O...........
             ............OO......OO............OO
@@ -35,7 +35,7 @@ final class Worlds {
     }
 
     /// Reads a picture with `O` for a living cell; its upper left corner is the cell (0, 0).
-    static Generation of(final String picture) {
+    public static Generation of(final String picture) {
         final var cells = new ArrayList<Cell>();
         final var lines = picture.lines().toList();
         for (var y = 0; y < lines.size(); y++) {
@@ -48,11 +48,11 @@ final class Worlds {
         return Generation.of(cells);
     }
 
-    static Generation translate(final Generation generation, final int dx, final int dy) {
+    public static Generation translate(final Generation generation, final int dx, final int dy) {
         return Generation.of(generation.cells().stream().map(cell -> cell.translate(dx, dy)).toList());
     }
 
-    static Generation advance(final Generation generation, final int steps) {
+    public static Generation advance(final Generation generation, final int steps) {
         var result = generation;
         for (var step = 0; step < steps; step++) {
             result = result.next(Rule.CONWAY);

@@ -1,0 +1,62 @@
+.world-view {
+    -fx-background-color: #fbfbfb;
+    -world-cell-color: #1f6fb5;
+    -world-grid-color: #e2e5e9;
+}
+
+.status-bar {
+    -fx-alignment: center-left;
+    -fx-spacing: 1.2em;
+    -fx-padding: 0.25em 0.8em;
+    -fx-border-color: -fx-box-border transparent transparent transparent;
+}
+
+.status-bar .button {
+    -fx-padding: 0.25em 0.4em;
+}
+
+.tool-bar .slider,
+.status-bar .slider {
+    -fx-pref-width: 11em;
+}
+
+/* wide enough for the longest value, so that nothing moves when it changes */
+.value-label {
+    -fx-min-width: 3em;
+}
+
+.icon {
+    -fx-background-color: -fx-text-base-color;
+    -fx-min-width: 1em;
+    -fx-min-height: 1em;
+    -fx-max-width: 1em;
+    -fx-max-height: 1em;
+}
+
+.new-icon {
+    -fx-shape: "M0 0H8L12 4V14H0Z M1.5 1.5V12.5H10.5V5H7V1.5Z";
+    -fx-min-width: 0.85em;
+    -fx-max-width: 0.85em;
+}
+
+.run-icon {
+    -fx-shape: "M0 0L12 7L0 14Z";
+    -fx-background-color: #2e8540;
+}
+
+.run-button:running .run-icon {
+    -fx-shape: "M0 0H12V12H0Z";
+    -fx-background-color: #b3541e;
+}
+
+.step-icon {
+    -fx-shape: "M0 0L9 7L0 14Z M10 0H13V14H10Z";
+}
+
+.reset-icon {
+    -fx-shape: "M13 0L4 7L13 14Z M0 0H3V14H0Z";
+}
+
+.fit-icon {
+    -fx-shape: "M0 0H5V2H2V5H0Z M9 0H14V5H12V2H9Z M0 9H2V12H5V14H0Z M12 9H14V14H9V12H12Z";
+}

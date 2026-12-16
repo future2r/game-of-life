@@ -36,4 +36,9 @@ Features and current state: `README.md`.
 - `Generation` and `Rule` are immutable; `Simulation` holds the changing state and has no timer.
 - Measure the speed of the simulation with 10,000 living cells:
   `mvnw test -Dtest=GenerationBenchmark -Dbenchmark=true`. The target is under 10 ms per generation.
-- Tests need no display; keep it that way.
+- Package `view`: `MainViewModel` holds state and commands and needs no running JavaFX; `WorldView` draws on one
+  canvas and takes its colors from `MainView.css`. The world is only redrawn during a layout, so request one
+  after a change.
+- Tests need no display: JavaFX runs on its headless platform (`test.jvm.options`). Keep it that way.
+- Look at the UI without opening a window:
+  `mvnw test -Dtest=MainViewTest -Dscreenshot=target/screenshot.png`.

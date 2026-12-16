@@ -3,7 +3,9 @@
 A desktop application to explore Conway's Game of Life and related rules in a world without edges,
 with Java 27 and JavaFX 27.
 
-**Current state:** the simulation works and is tested; the application only opens an empty window so far.
+**Current state:** cells can be drawn and erased with the mouse, and the simulation runs, stops and goes step by
+step at 1 to 60 generations per second. The view moves and zooms without limits. Patterns, files, the population
+history, the color schemes and the German translation are still missing.
 
 ## Requirements
 

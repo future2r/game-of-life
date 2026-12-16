@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.net.URL?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckMenuItem?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.Slider?>
+<?import javafx.scene.control.ToolBar?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import name.ulbricht.gameoflife.view.MainViewModel?>
+<?import name.ulbricht.gameoflife.view.WorldView?>
+
+<BorderPane xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
+    fx:controller="name.ulbricht.gameoflife.view.MainViewController">
+
+    <stylesheets>
+        <URL value="@MainView.css" />
+    </stylesheets>
+
+    <fx:define>
+        <MainViewModel fx:id="viewModel" />
+    </fx:define>
+
+    <top>
+        <VBox>
+            <MenuBar>
+                <Menu text="%menu.file">
+                    <MenuItem text="%menu.file.new" accelerator="Shortcut+N" onAction="#handleNew" />
+                    <SeparatorMenuItem />
+                    <MenuItem text="%menu.file.exit" onAction="#handleExit" />
+                </Menu>
+                <Menu text="%menu.view">
+                    <CheckMenuItem fx:id="gridMenuItem" text="%menu.view.grid" accelerator="G" />
+                    <MenuItem text="%menu.view.fit" accelerator="F" onAction="#handleFit" />
+                </Menu>
+                <Menu text="%menu.simulation">
+                    <MenuItem fx:id="runMenuItem" accelerator="Space" onAction="#handleRun" />
+                    <MenuItem text="%simulation.step" accelerator="Period" onAction="#handleStep" />
+                    <MenuItem text="%simulation.reset" accelerator="Home" onAction="#handleReset" />
+                </Menu>
+            </MenuBar>
+            <ToolBar>
+                <Button fx:id="newButton" accessibleText="%toolbar.new" onAction="#handleNew">
+                    <graphic><Region styleClass="icon, new-icon" /></graphic>
+                    <tooltip><Tooltip text="%toolbar.new" /></tooltip>
+                </Button>
+                <Separator />
+                <Button fx:id="runButton" styleClass="run-button" onAction="#handleRun">
+                    <graphic><Region styleClass="icon, run-icon" /></graphic>
+                    <tooltip><Tooltip /></tooltip>
+                </Button>
+                <Button fx:id="stepButton" accessibleText="%simulation.step" onAction="#handleStep">
+                    <graphic><Region styleClass="icon, step-icon" /></graphic>
+                    <tooltip><Tooltip text="%simulation.step" /></tooltip>
+                </Button>
+                <Button fx:id="resetButton" accessibleText="%simulation.reset" onAction="#handleReset">
+                    <graphic><Region styleClass="icon, reset-icon" /></graphic>
+                    <tooltip><Tooltip text="%simulation.reset" /></tooltip>
+                </Button>
+                <Separator />
+                <Label text="%speed.label" />
+                <Slider fx:id="speedSlider" blockIncrement="1" accessibleText="%speed.label" />
+                <Label fx:id="speedLabel" styleClass="value-label" />
+            </ToolBar>
+        </VBox>
+    </top>
+
+    <center>
+        <WorldView fx:id="worldView" />
+    </center>
+
+    <bottom>
+        <HBox styleClass="status-bar">
+            <Label fx:id="generationLabel" />
+            <Label fx:id="populationLabel" />
+            <Label fx:id="extentLabel" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="fitButton" accessibleText="%toolbar.fit" onAction="#handleFit">
+                <graphic><Region styleClass="icon, fit-icon" /></graphic>
+                <tooltip><Tooltip text="%toolbar.fit" /></tooltip>
+            </Button>
+            <Label text="%zoom.label" />
+            <Slider fx:id="zoomSlider" blockIncrement="0.1" accessibleText="%zoom.label" />
+            <Label fx:id="zoomLabel" styleClass="value-label" />
+        </HBox>
+    </bottom>
+
+</BorderPane>
