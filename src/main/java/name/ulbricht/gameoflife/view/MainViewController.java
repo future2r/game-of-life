@@ -6,10 +6,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 
 import javafx.animation.AnimationTimer;
+import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
@@ -21,9 +24,11 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
@@ -37,6 +42,9 @@ import name.ulbricht.gameoflife.pattern.PatternLibrary;
 import name.ulbricht.gameoflife.pattern.RleException;
 import name.ulbricht.gameoflife.pattern.RleReader;
 import name.ulbricht.gameoflife.pattern.RleWriter;
+import name.ulbricht.gameoflife.settings.Appearance;
+import name.ulbricht.gameoflife.settings.Settings;
+import name.ulbricht.gameoflife.settings.WindowState;
 
 /// Connects the controls of the main window with the [MainViewModel].
 public final class MainViewController {
@@ -59,7 +67,15 @@ public final class MainViewController {
     @FXML
     private CheckMenuItem libraryMenuItem;
     @FXML
+    private CheckMenuItem historyMenuItem;
+    @FXML
     private CheckMenuItem gridMenuItem;
+    @FXML
+    private RadioMenuItem systemMenuItem;
+    @FXML
+    private RadioMenuItem lightMenuItem;
+    @FXML
+    private RadioMenuItem darkMenuItem;
     @FXML
     private MenuItem runMenuItem;
 
@@ -71,6 +87,8 @@ public final class MainViewController {
     private Button saveButton;
     @FXML
     private ToggleButton libraryButton;
+    @FXML
+    private ToggleButton historyButton;
     @FXML
     private Button runButton;
     @FXML
@@ -90,7 +108,11 @@ public final class MainViewController {
     @FXML
     private LibraryView libraryView;
     @FXML
+    private SplitPane worldSplitPane;
+    @FXML
     private WorldView worldView;
+    @FXML
+    private HistoryView historyView;
 
     @FXML
     private Label generationLabel;
@@ -118,7 +140,8 @@ public final class MainViewController {
     private Dialogs dialogs;
     private Path folder;
     private int density = DEFAULT_DENSITY;
-    private double dividerPosition;
+    private CollapsibleArea libraryArea;
+    private CollapsibleArea historyArea;
 
     /// Creates the controller; called by the FXML loader.
     public MainViewController() {
@@ -133,6 +156,8 @@ public final class MainViewController {
         this.viewModel.snapshotProperty().subscribe(this::showStatistics);
         this.dialogs = new WindowDialogs(this.worldView);
         initializeLibrary();
+        initializeHistory();
+        initializeAppearance();
         initializePlacing();
         initializeRule();
         initializeSpeed();
@@ -168,8 +193,8 @@ public final class MainViewController {
     /// would react to the keys of the menu, such as space and home.
     private void keepFocusOnWorld() {
         for (final var control : List.of(this.newButton, this.openButton, this.saveButton,
-                this.libraryButton, this.runButton, this.stepButton, this.resetButton, this.speedSlider,
-                this.fitButton, this.zoomSlider)) {
+                this.libraryButton, this.historyButton, this.runButton, this.stepButton, this.resetButton,
+                this.speedSlider, this.fitButton, this.zoomSlider)) {
             control.addEventFilter(MouseEvent.MOUSE_RELEASED,
                     _ -> Platform.runLater(this.worldView::requestFocus));
         }
@@ -213,6 +238,31 @@ public final class MainViewController {
         this.viewModel.open(PatternLibrary.load(PatternLibrary.INITIAL_PATTERN), null);
     }
 
+    /// Takes over stored settings. The view must have its size already.
+    ///
+    /// @param settings the settings; the position of the window is not evaluated
+    public void applySettings(final Settings settings) {
+        this.libraryArea.setState(settings.library());
+        this.historyArea.setState(settings.history());
+        this.viewModel.appearanceProperty().set(settings.appearance());
+        this.viewModel.gridVisibleProperty().set(settings.gridVisible());
+        this.viewModel.speedProperty().set(
+                Math.clamp(settings.speed(), MainViewModel.MIN_SPEED, MainViewModel.MAX_SPEED));
+        this.viewModel.setPreferredRule(settings.rule());
+        this.folder = settings.folder().orElse(null);
+    }
+
+    /// Returns the current settings to store them.
+    ///
+    /// @param window position and size of the window
+    /// @return the settings
+    public Settings getSettings(final WindowState window) {
+        return new Settings(Optional.of(window), this.libraryArea.getState(), this.historyArea.getState(),
+                this.viewModel.appearanceProperty().get(), this.viewModel.gridVisibleProperty().get(),
+                this.viewModel.speedProperty().get(), this.viewModel.getPreferredRule(),
+                Optional.ofNullable(this.folder));
+    }
+
     /// Asks what to do with unsaved changes, if there are any, and saves them if the user wants it.
     ///
     /// @return `true` if the world may be given up now
@@ -235,7 +285,8 @@ public final class MainViewController {
     private void initializeLibrary() {
         this.libraryMenuItem.selectedProperty().bindBidirectional(this.viewModel.libraryVisibleProperty());
         this.libraryButton.selectedProperty().bindBidirectional(this.viewModel.libraryVisibleProperty());
-        this.viewModel.libraryVisibleProperty().subscribe(this::showLibrary);
+        this.libraryArea = new CollapsibleArea(this.splitPane, this.libraryView,
+                this.viewModel.libraryVisibleProperty());
         this.libraryView.setOnPatternChosen(pattern -> {
             this.viewModel.beginPlacing(pattern);
             this.worldView.requestFocus();
@@ -243,14 +294,43 @@ public final class MainViewController {
         keepTextKeys(this.libraryView.getSearchField());
     }
 
-    private void showLibrary(final boolean visible) {
-        final var items = this.splitPane.getItems();
-        if (visible && !items.contains(this.libraryView)) {
-            items.addFirst(this.libraryView);
-            this.splitPane.setDividerPositions(this.dividerPosition);
-        } else if (!visible && items.contains(this.libraryView)) {
-            this.dividerPosition = this.splitPane.getDividerPositions()[0];
-            items.remove(this.libraryView);
+    private void initializeHistory() {
+        this.historyView.setViewModel(this.viewModel);
+        this.historyMenuItem.selectedProperty().bindBidirectional(this.viewModel.historyVisibleProperty());
+        this.historyButton.selectedProperty().bindBidirectional(this.viewModel.historyVisibleProperty());
+        this.historyArea = new CollapsibleArea(this.worldSplitPane, this.historyView,
+                this.viewModel.historyVisibleProperty());
+    }
+
+    private void initializeAppearance() {
+        final var items = Map.of(Appearance.SYSTEM, this.systemMenuItem, Appearance.LIGHT, this.lightMenuItem,
+                Appearance.DARK, this.darkMenuItem);
+        final var group = new ToggleGroup();
+        items.forEach((appearance, item) -> {
+            item.setToggleGroup(group);
+            item.setOnAction(_ -> this.viewModel.appearanceProperty().set(appearance));
+        });
+        this.viewModel.appearanceProperty().subscribe(appearance -> {
+            items.get(appearance).setSelected(true);
+            showAppearance();
+        });
+        this.rootPane.sceneProperty().subscribe(scene -> {
+            if (scene != null) {
+                // the style sheet belongs to the scene, so that the dialogs take it over
+                scene.getStylesheets().add(MainView.getStylesheet());
+                showAppearance();
+            }
+        });
+    }
+
+    private void showAppearance() {
+        final var scene = this.rootPane.getScene();
+        if (scene != null) {
+            scene.getPreferences().setColorScheme(switch (this.viewModel.appearanceProperty().get()) {
+                case SYSTEM -> null;
+                case LIGHT -> ColorScheme.LIGHT;
+                case DARK -> ColorScheme.DARK;
+            });
         }
     }
 

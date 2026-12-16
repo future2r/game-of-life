@@ -2,6 +2,8 @@
 ///
 /// The only runtime dependency besides the JDK is JavaFX.
 module name.ulbricht.gameoflife {
+    requires java.prefs;
+
     requires javafx.controls;
     requires javafx.fxml;
 

@@ -1,7 +1,52 @@
+/* The colors of the application. The light scheme uses the colors of Modena, the default style of JavaFX. */
+.root {
+    -gol-cell-color: #1f6fb5;
+    -gol-grid-color: #e2e5e9;
+    -gol-world-color: #fbfbfb;
+    -gol-error-color: #c62828;
+    -gol-start-color: #2e8540;
+    -gol-stop-color: #b3541e;
+}
+
+/* The other colors of Modena are derived from these. */
+@media (prefers-color-scheme: dark) {
+    .root {
+        -fx-base: #3a3d40;
+        -fx-background: #25282b;
+        -fx-control-inner-background: #1d2023;
+        -fx-control-inner-background-alt: #23262a;
+        -fx-accent: #2f6fbf;
+        -fx-default-button: #2f6fbf;
+        -fx-focus-color: #5c9be0;
+        -fx-faint-focus-color: #5c9be022;
+        -fx-selection-bar-non-focused: #474b50;
+        -fx-box-border: #4a4e53;
+
+        -gol-cell-color: #6fc3ff;
+        -gol-grid-color: #282d32;
+        -gol-world-color: #171a1d;
+        -gol-error-color: #ef6c6c;
+        -gol-start-color: #6cc27c;
+        -gol-stop-color: #f0965a;
+    }
+
+    /* Modena darkens the prompt, which is right for a light background only. */
+    .text-input {
+        -fx-prompt-text-fill: #8b9299;
+    }
+}
+
 .world-view {
-    -fx-background-color: #fbfbfb;
-    -world-cell-color: #1f6fb5;
-    -world-grid-color: #e2e5e9;
+    -fx-background-color: -gol-world-color;
+    -world-cell-color: -gol-cell-color;
+    -world-grid-color: -gol-grid-color;
+}
+
+.history-view {
+    -fx-background-color: -gol-world-color;
+    -fx-min-height: 3.5em;
+    -history-line-color: -gol-cell-color;
+    -history-text-color: -fx-text-background-color;
 }
 
 .status-bar {
@@ -41,12 +86,12 @@
 
 .run-icon {
     -fx-shape: "M0 0L12 7L0 14Z";
-    -fx-background-color: #2e8540;
+    -fx-background-color: -gol-start-color;
 }
 
 .run-button:running .run-icon {
     -fx-shape: "M0 0H12V12H0Z";
-    -fx-background-color: #b3541e;
+    -fx-background-color: -gol-stop-color;
 }
 
 .step-icon {
@@ -73,6 +118,10 @@
     -fx-shape: "M0 0H6V6H0Z M8 0H14V6H8Z M0 8H6V14H0Z M8 8H14V14H8Z";
 }
 
+.history-icon {
+    -fx-shape: "M0 8H3.5V14H0Z M5.25 3H8.75V14H5.25Z M10.5 0H14V14H10.5Z";
+}
+
 .main-split-pane {
     -fx-padding: 0;
     -fx-background-insets: 0;
@@ -84,7 +133,7 @@
 }
 
 .pattern-cells {
-    -fx-background-color: #1f6fb5;
+    -fx-background-color: -gol-cell-color;
 }
 
 .tree-cell:selected .pattern-cells {
@@ -96,9 +145,9 @@
 }
 
 .rule-field:invalid {
-    -fx-text-box-border: #c62828;
-    -fx-focus-color: #c62828;
-    -fx-faint-focus-color: #c6282822;
+    -fx-text-box-border: -gol-error-color;
+    -fx-focus-color: -gol-error-color;
+    -fx-faint-focus-color: transparent;
 }
 
 .hint-label {

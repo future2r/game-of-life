@@ -88,6 +88,9 @@ final class WindowDialogs implements Dialogs {
         dialog.initOwner(this.owner.getScene().getWindow());
         dialog.setTitle(Messages.format("application.title"));
         dialog.setHeaderText(null);
+        // the dialog takes over the style sheets of its owner, but not the color scheme
+        dialog.getDialogPane().getScene().getPreferences().setColorScheme(
+                this.owner.getScene().getPreferences().getColorScheme());
     }
 
     private static FileChooser createFileChooser(final Path folder) {

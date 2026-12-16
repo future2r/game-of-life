@@ -9,6 +9,7 @@ import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import javax.imageio.ImageIO;
 
@@ -23,6 +24,7 @@ import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuBar;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
@@ -42,10 +44,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
+import name.ulbricht.gameoflife.GameOfLifeApp;
 import name.ulbricht.gameoflife.model.Cell;
 import name.ulbricht.gameoflife.model.Generation;
 import name.ulbricht.gameoflife.model.Rule;
 import name.ulbricht.gameoflife.model.Worlds;
+import name.ulbricht.gameoflife.settings.Appearance;
+import name.ulbricht.gameoflife.settings.InMemoryPreferencesFactory;
+import name.ulbricht.gameoflife.settings.SettingsStore;
+import name.ulbricht.gameoflife.settings.WindowState;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -456,24 +463,152 @@ class MainViewTest {
         });
     }
 
-    /// Renders the window as a PNG file to look at it:
+    @Test
+    void historyShowsThePopulationAndCanBeHidden() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            final var history = window.<HistoryView>control("historyView");
+            window.viewModel.edit(Worlds.R_PENTOMINO);
+            window.layout();
+            final var before = history.snapshot(null, null);
+            for (var step = 0; step < 150; step++) {
+                window.viewModel.step();
+            }
+            window.layout();
+            final var after = history.snapshot(null, null);
+            assertTrue(countPixels(after, 0xff1f6fb5) > countPixels(before, 0xff1f6fb5) + 100);
+
+            final var height = window.worldView.getHeight();
+            window.<ToggleButton>control("historyButton").fire();
+            window.layout();
+            assertTrue(window.worldView.getHeight() > height);
+            window.<CheckMenuItem>control("historyMenuItem").setSelected(true);
+            window.layout();
+            assertEquals(height, window.worldView.getHeight(), 2);
+            return null;
+        });
+    }
+
+    @Test
+    void colorSchemeChangesTheColors() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.edit(Worlds.of("O"));
+            window.<RadioMenuItem>control("darkMenuItem").fire();
+            window.layout();
+            assertEquals(Appearance.DARK, window.viewModel.appearanceProperty().get());
+            assertEquals(0xff6fc3ff, window.colorInCell(window.scene.snapshot(null), new Cell(0, 0)));
+
+            window.<RadioMenuItem>control("lightMenuItem").fire();
+            window.layout();
+            assertEquals(0xff1f6fb5, window.colorInCell(window.scene.snapshot(null), new Cell(0, 0)));
+            return null;
+        });
+    }
+
+    @Test
+    void patternsDoNotChangeThePreferredRule() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.changeRule(Rule.parse("B36/S23"));
+            window.controller.showInitialPattern();
+            assertEquals(Rule.CONWAY, window.ruleField().getValue());
+
+            window.<Button>control("newButton").fire();
+            assertEquals(Rule.parse("B36/S23"), window.ruleField().getValue());
+            return null;
+        });
+    }
+
+    @Test
+    void applicationRemembersWindowAndSettings() throws Exception {
+        InMemoryPreferencesFactory.reset();
+        final var first = onFxThread(() -> start(new GameOfLifeApp()));
+        onFxThread(() -> {
+            assertEquals("Game of Life", first.stage().getTitle());
+            first.stage().setX(40);
+            first.stage().setY(30);
+            first.stage().setWidth(900);
+            first.stage().setHeight(600);
+            ((ToggleButton) first.stage().getScene().lookup("#libraryButton")).fire();
+            ((Slider) first.stage().getScene().lookup("#speedSlider")).setValue(25);
+            return null;
+        });
+        onFxThread(() -> {
+            first.stage().close();
+            first.app().stop();
+            return null;
+        });
+
+        final var settings = new SettingsStore().load();
+        assertEquals(new WindowState(40, 30, 900, 600, false), settings.window().orElseThrow());
+        assertFalse(settings.library().visible());
+        assertTrue(settings.history().visible());
+        assertEquals(25, settings.speed());
+
+        // the divider is rounded to whole pixels, but must not wander from start to start
+        for (var start = 0; start < 5; start++) {
+            final var next = onFxThread(() -> start(new GameOfLifeApp()));
+            onFxThread(() -> {
+                assertFalse(((ToggleButton) next.stage().getScene().lookup("#libraryButton")).isSelected());
+                next.stage().close();
+                next.app().stop();
+                return null;
+            });
+        }
+        final var later = new SettingsStore().load();
+        assertEquals(settings.window(), later.window());
+        assertEquals(settings.library(), later.library());
+        assertEquals(settings.history().divider(), later.history().divider(), 1.0 / 500);
+        assertEquals(settings.speed(), later.speed());
+    }
+
+    private record StartedApp(GameOfLifeApp app, Stage stage) {
+    }
+
+    private static StartedApp start(final GameOfLifeApp app) throws Exception {
+        final var stage = new Stage();
+        app.start(stage);
+        return new StartedApp(app, stage);
+    }
+
+    private static long countPixels(final WritableImage image, final int color) {
+        final var reader = image.getPixelReader();
+        return IntStream.range(0, (int) (image.getWidth() * image.getHeight()))
+                .filter(i -> reader.getArgb(i % (int) image.getWidth(), i / (int) image.getWidth()) == color).count();
+    }
+
+    /// Renders the window as PNG files to look at it, light in English and dark in German:
     /// `mvnw test -Dtest=MainViewTest -Dscreenshot=target/screenshot.png`.
     @Test
     @EnabledIfSystemProperty(named = "screenshot", matches = ".+")
-    void renderScreenshot() throws Exception {
+    void renderScreenshots() throws Exception {
         final var file = Path.of(System.getProperty("screenshot")).toAbsolutePath();
         Files.createDirectories(file.getParent());
-        final var image = onFxThread(() -> {
+        write(renderWindow(Appearance.LIGHT, "Pulsar"), file);
+        Locale.setDefault(Locale.GERMANY);
+        try {
+            write(renderWindow(Appearance.DARK, "Kröte"),
+                    file.resolveSibling(file.getFileName().toString().replace(".png", "-dark.png")));
+        } finally {
+            Locale.setDefault(Locale.US);
+        }
+    }
+
+    private static WritableImage renderWindow(final Appearance appearance, final String pattern) throws Exception {
+        return onFxThread(() -> {
             final var window = new Window();
+            window.viewModel.appearanceProperty().set(appearance);
             window.controller.showInitialPattern();
-            window.viewModel.edit(Worlds.advance(window.generation(), 100));
+            for (var step = 0; step < 150; step++) {
+                window.viewModel.step();
+            }
             window.viewModel.fitView();
-            window.chooseFromLibrary("Pulsar");
-            window.move(window.viewModel.getViewport().toCell(200, 450));
+            window.chooseFromLibrary(pattern);
+            window.move(window.viewModel.getViewport().toCell(200, 400));
             window.layout();
             return window.scene.snapshot(null);
         });
-        write(image, file);
     }
 
     private static <T> T onFxThread(final Callable<T> action) throws Exception {

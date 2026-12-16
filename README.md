@@ -5,8 +5,9 @@ with Java 27 and JavaFX 27.
 
 **Current state:** cells can be drawn and erased with the mouse, and the simulation runs, stops and goes step by
 step at 1 to 60 generations per second under any rule in B/S notation except B0. Patterns come from a built-in
-library, from RLE files, from the clipboard or at random. The population history, the color schemes, the stored
-settings and the German translation are still missing.
+library, from RLE files, from the clipboard or at random. A chart shows the population of the latest generations. The
+window is light, dark or follows the system, speaks English or German, and remembers its settings. The icon and the
+releases are still missing.
 
 ## Requirements
 

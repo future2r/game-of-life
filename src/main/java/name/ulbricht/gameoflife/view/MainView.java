@@ -21,4 +21,9 @@ public final class MainView {
         loader.load();
         return loader;
     }
+
+    /// Returns the style sheet of the application.
+    static String getStylesheet() {
+        return MainView.class.getResource("MainView.css").toExternalForm();
+    }
 }

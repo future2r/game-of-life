@@ -22,6 +22,7 @@ import name.ulbricht.gameoflife.model.Rule;
 import name.ulbricht.gameoflife.model.Simulation;
 import name.ulbricht.gameoflife.pattern.Pattern;
 import name.ulbricht.gameoflife.pattern.RandomFill;
+import name.ulbricht.gameoflife.settings.Appearance;
 
 /// State and commands of the main window.
 public final class MainViewModel {
@@ -45,6 +46,9 @@ public final class MainViewModel {
     private final IntegerProperty speed = new SimpleIntegerProperty(this, "speed", DEFAULT_SPEED);
     private final BooleanProperty gridVisible = new SimpleBooleanProperty(this, "gridVisible", true);
     private final BooleanProperty libraryVisible = new SimpleBooleanProperty(this, "libraryVisible", true);
+    private final BooleanProperty historyVisible = new SimpleBooleanProperty(this, "historyVisible", true);
+    private final ObjectProperty<Appearance> appearance =
+            new SimpleObjectProperty<>(this, "appearance", Appearance.SYSTEM);
 
     private final ReadOnlyObjectWrapper<Rule> rule = new ReadOnlyObjectWrapper<>(this, "rule", Rule.CONWAY);
     private final ReadOnlyObjectWrapper<Pattern> placing = new ReadOnlyObjectWrapper<>(this, "placing");
@@ -55,6 +59,7 @@ public final class MainViewModel {
     /// Name and comments of the opened file, kept for saving.
     private String name = "";
     private List<String> comments = List.of();
+    private Rule preferredRule = Rule.CONWAY;
 
     /// The cell the current stroke has reached, or `null` while nothing is drawn.
     private Cell strokeEnd;
@@ -135,6 +140,41 @@ public final class MainViewModel {
         return this.libraryVisible;
     }
 
+    /// Whether the population history is shown.
+    ///
+    /// @return the property
+    public BooleanProperty historyVisibleProperty() {
+        return this.historyVisible;
+    }
+
+    /// The color scheme.
+    ///
+    /// @return the property
+    public ObjectProperty<Appearance> appearanceProperty() {
+        return this.appearance;
+    }
+
+    /// Returns the population of the latest generations.
+    ///
+    /// @return the values, oldest first; they change together with the snapshot
+    public List<Integer> getPopulationHistory() {
+        return this.simulation.getPopulationHistory();
+    }
+
+    /// Returns the rule a new, empty world begins with: the one the user chose last.
+    ///
+    /// @return the rule
+    public Rule getPreferredRule() {
+        return this.preferredRule;
+    }
+
+    /// Sets the rule a new, empty world begins with, without changing the current world.
+    ///
+    /// @param preferredRule the rule
+    public void setPreferredRule(final Rule preferredRule) {
+        this.preferredRule = preferredRule;
+    }
+
     /// The rule of the simulation.
     ///
     /// @return the property; [#changeRule(Rule)] changes it
@@ -170,13 +210,12 @@ public final class MainViewModel {
         return this.modified.getReadOnlyProperty();
     }
 
-    /// Changes the rule. The current generation becomes the new start state.
+    /// Changes the rule at the request of the user. The current generation becomes the new start state.
     ///
     /// @param newRule the rule
     public void changeRule(final Rule newRule) {
-        this.simulation.setRule(newRule);
-        this.rule.set(newRule);
-        publish();
+        this.preferredRule = newRule;
+        applyRule(newRule);
     }
 
     /// Lets a pattern follow the pointer until it is placed or the placing is canceled.
@@ -222,7 +261,7 @@ public final class MainViewModel {
         stop();
         this.name = pattern.name();
         this.comments = pattern.comments();
-        changeRule(pattern.rule());
+        applyRule(pattern.rule());
         replaceWorld(pattern.centeredAt(0, 0), source);
         fitView();
     }
@@ -273,11 +312,12 @@ public final class MainViewModel {
         publish();
     }
 
-    /// Stops the simulation and begins with an empty world. The rule stays.
+    /// Stops the simulation and begins with an empty world and the rule the user chose last.
     public void clear() {
         stop();
         this.name = "";
         this.comments = List.of();
+        applyRule(this.preferredRule);
         replaceWorld(Generation.EMPTY, null);
         fitView();
     }
@@ -364,6 +404,12 @@ public final class MainViewModel {
         final var current = getViewport();
         this.viewport.set(this.simulation.getCurrent().bounds().map(current::fitted)
                 .orElseGet(() -> Viewport.INITIAL.resized(current.width(), current.height())));
+    }
+
+    private void applyRule(final Rule newRule) {
+        this.simulation.setRule(newRule);
+        this.rule.set(newRule);
+        publish();
     }
 
     private void replaceWorld(final Generation world, final Path source) {

@@ -38,12 +38,17 @@ Features and current state: `README.md`.
   `mvnw test -Dtest=GenerationBenchmark -Dbenchmark=true`. The target is under 10 ms per generation.
 - Package `pattern` (RLE format, library, random worlds) does not know JavaFX either.
 - A new library pattern needs an RLE file in `src/main/resources/.../pattern/library`, its id in
-  `PatternLibrary.Category`, a name in `messages.properties` and a line in `PatternLibraryTest`, which checks that it
-  behaves as its category promises.
+  `PatternLibrary.Category`, a name in both `messages*.properties` and a line in `PatternLibraryTest`, which checks
+  that it behaves as its category promises.
+- Every text exists in English (`messages.properties`) and German (`messages_de.properties`); `MessagesTest` compares
+  them.
+- Package `settings` (stored settings) does not know JavaFX. Patterns bring their own rule, but only a rule the user
+  chooses is stored.
+- Colors are defined once in `MainView.css`, for light and, in the media query, for dark.
 - Dialogs go through the interface `Dialogs`, so that tests can answer them.
 - Package `view`: `MainViewModel` holds state and commands and needs no running JavaFX; `WorldView` draws on one
   canvas and takes its colors from `MainView.css`. The world is only redrawn during a layout, so request one
   after a change.
 - Tests need no display: JavaFX runs on its headless platform (`test.jvm.options`). Keep it that way.
-- Look at the UI without opening a window:
+- Look at the UI without opening a window (writes a light English and a dark German picture):
   `mvnw test -Dtest=MainViewTest -Dscreenshot=target/screenshot.png`.
