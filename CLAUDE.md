@@ -1,59 +1,53 @@
 # Game of Life
 
 Explores Conway's Game of Life and related rules in an unbounded world, with Java 27 and JavaFX 27.
-Features and current state: `README.md`.
+Features and usage: `README.md`.
 
 ## Build
 
-- Maven Wrapper (Maven 3.10.2). Maven runs on JDK 27 (`JAVA_HOME`); compiling, tests, `exec:exec`,
-  jlink and jpackage use the JDK 27 toolchain from `~/.m2/toolchains.xml`.
-- `mvnw verify`: compiles with `-Xlint:all -Werror`, runs Checkstyle (`config/checkstyle/checkstyle.xml`,
-  also on test code), all tests, and javadoc with doclint on the main code (every public and
-  protected element needs a complete doc comment; warnings fail the build).
+- Maven Wrapper (Maven 3.10.2) on JDK 27 (`JAVA_HOME`); compiling, tests, `exec:exec`, jlink and jpackage use the
+  JDK 27 toolchain from `~/.m2/toolchains.xml`.
+- `mvnw verify`: compiles with `-Xlint:all -Werror`, runs Checkstyle (also on test code), all tests, and javadoc with
+  doclint on the main code (every public and protected element needs a complete doc comment).
 - `mvnw compile exec:exec`: starts the application.
-- `mvnw -Ppackage package`: runtime image `target/image` (jlink), application folder `target/dist`
-  (jpackage) and a ZIP of it.
-- Project-specific values go into the POM's "Project" properties and the dependencies. All plugin
-  and library versions are pinned as properties ("Libraries", "Plugins"); check for updates with `mvnw versions:display-plugin-updates versions:display-property-updates`.
+- `mvnw -Ppackage package`: runtime image `target/image`, application folder `target/dist` and a ZIP of it.
+- Project-specific values go into the POM's "Project" properties. All plugin and library versions are pinned as
+  properties; check for updates with `mvnw versions:display-plugin-updates versions:display-property-updates`.
 
 ## Rules
 
 - Never start the application without asking first: it opens a window on the user's PC.
-- Run `mvnw verify` before every commit and commit only if it passes. Then review the diff for
-  leftovers (debug output, commented-out code, missing tests).
+- Run `mvnw verify` before every commit and commit only if it passes. Then review the diff for leftovers (debug
+  output, commented-out code, missing tests).
 - Code, identifiers, Javadoc and all documentation are in English.
 - Doc comments are Markdown only (`///`, JEP 467); never write `/** */`.
-- Local variables use `var` wherever the type stays exactly the same (not with `null`, lambdas,
-  array initializers, numeric widening or boxing).
-- `final` wherever possible: local variables, parameters and catch parameters that are not reassigned. Every instance field is accessed with `this.` (Checkstyle enforces both).
-- Entry point: `Main` in the root package only launches the application; the JavaFX application class is `<Name>App`.
-- Settings are stored with `java.util.prefs` under the node `name/ulbricht/<artifactId>`; tests use the in-memory preferences factory.
+- Local variables use `var` wherever the type stays exactly the same (not with `null`, lambdas, array initializers,
+  numeric widening or boxing).
+- `final` wherever possible: local variables, parameters and catch parameters that are not reassigned. Every instance
+  field is accessed with `this.` (Checkstyle enforces both).
+- `Main` in the root package only launches the application; the JavaFX application class is `<Name>App`.
+- Settings are stored with `java.util.prefs` under the node `name/ulbricht/<artifactId>`; tests use the in-memory
+  preferences factory.
 - Text files follow `.editorconfig`.
 
 ## Project specifics
 
-- Package `model` (cells, rules, generations, simulation) does not know JavaFX; keep it that way.
+- Packages `model`, `pattern` and `settings` do not know JavaFX; keep it that way.
 - `Generation` and `Rule` are immutable; `Simulation` holds the changing state and has no timer.
-- Measure the speed of the simulation with 10,000 living cells:
-  `mvnw test -Dtest=GenerationBenchmark -Dbenchmark=true`. The target is under 10 ms per generation.
-- Package `pattern` (RLE format, library, random worlds) does not know JavaFX either.
-- A new library pattern needs an RLE file in `src/main/resources/.../pattern/library`, its id in
-  `PatternLibrary.Category`, a name in both `messages*.properties` and a line in `PatternLibraryTest`, which checks
-  that it behaves as its category promises.
-- Every text exists in English (`messages.properties`) and German (`messages_de.properties`); `MessagesTest` compares
-  them.
-- Package `settings` (stored settings) does not know JavaFX. Patterns bring their own rule, but only a rule the user
-  chooses is stored.
-- Colors are defined once in `MainView.css`, for light and, in the media query, for dark.
 - MVVM: `MainViewModel` holds all state and commands, including files and the clipboard, and needs no running JavaFX.
-  It reaches the user and the clipboard through the interfaces `Dialogs` and `TextClipboard`, so that tests can replace
-  them. `MainViewController` only binds and forwards.
-- Package `view`: `WorldView` draws on one
-  canvas and takes its colors from `MainView.css`. The world is only redrawn during a layout, so request one
-  after a change.
-- Tests need no display: JavaFX runs on its headless platform (`test.jvm.options`). Keep it that way.
+  It uses the interfaces `Dialogs` and `TextClipboard`, which tests replace. `MainViewController` only binds and
+  forwards.
+- `WorldView` redraws only during a layout, so request one after a change.
+- Patterns bring their own rule, but only a rule the user chooses is stored.
+- Colors are defined only in `MainView.css`, for light and, in the media query, for dark.
+- Every text exists in English (`messages.properties`) and German (`messages_de.properties`).
+- A new library pattern needs an RLE file in `src/main/resources/.../pattern/library`, its id in
+  `PatternLibrary.Category`, a name in both languages and a line in `PatternLibraryTest`, which checks its behavior.
+- A generation with 10,000 living cells takes less than 10 ms:
+  `mvnw test -Dtest=GenerationBenchmark -Dbenchmark=true`.
+- Tests need no display: JavaFX runs on its headless platform (`test.jvm.options`); keep it that way.
 - Look at the UI without opening a window: `mvnw test -Dtest=MainViewTest` with `-Dscreenshot=target/screenshot.png`
-  (light, English) or `-Dscreenshot.dark=target/screenshot-dark.png` (dark, German). After a visible change of the UI,
-  render `docs/screenshot.png` again.
-- Icons are generated by `tools/IconGenerator.java`; never edit the PNG/ICO/ICNS files by hand. After changing the
-  motif, run `java tools/IconGenerator.java` and commit its output.
+  (light, English) or `-Dscreenshot.dark=target/screenshot-dark.png` (dark, German). After a visible change, render
+  `docs/screenshot.png` again.
+- Never edit the PNG/ICO/ICNS icons by hand: change `tools/IconGenerator.java`, run `java tools/IconGenerator.java`
+  and commit its output.
