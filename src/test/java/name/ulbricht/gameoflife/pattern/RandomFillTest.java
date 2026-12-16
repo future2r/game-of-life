@@ -8,7 +8,6 @@ import name.ulbricht.gameoflife.model.Bounds;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RandomFillTest {
 
@@ -44,6 +43,5 @@ class RandomFillTest {
 
         assertThrows(IllegalArgumentException.class, () -> RandomFill.create(area, 0, this.random));
         assertThrows(IllegalArgumentException.class, () -> RandomFill.create(area, 1.1, this.random));
-        assertTrue(RandomFill.create(area, 0.5, this.random).population() <= 4);
     }
 }

@@ -9,6 +9,7 @@ JavaFX 27.
 - A library of 27 patterns: still lifes, oscillators, spaceships, guns and methuselahs.
 - Any rule in B/S notation except B0. `B3/S23` means: a cell is born with 3 living neighbors and survives with 2 or 3.
 - Opens, saves, copies and pastes patterns in the common RLE format.
+- Fills the visible area with random cells, at a density from 5 % to 95 % and with about 10,000 living cells at most.
 - A chart of the population, light and dark colors, texts in English and German (by the language of the system).
 
 ## Usage
@@ -21,7 +22,7 @@ JavaFX 27.
 | Click on a pattern | The pattern follows the pointer; the next click places it, Esc cancels |
 | Space | Starts and stops the simulation |
 | Period | Single step |
-| Home | Back to the start: the world as it was after the last change by hand |
+| Home | Back to the start: the world as it was after the last change by hand or of the rule |
 | F | Fits the world into the view |
 | G | Shows and hides the grid |
 | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | New world, open, save, save as |

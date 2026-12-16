@@ -5,11 +5,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
 
@@ -20,14 +22,23 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.TreeCell;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
+import javafx.scene.image.Image;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -37,6 +48,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,6 +63,7 @@ import name.ulbricht.gameoflife.model.Rule;
 import name.ulbricht.gameoflife.model.Worlds;
 import name.ulbricht.gameoflife.settings.Appearance;
 import name.ulbricht.gameoflife.settings.InMemoryPreferencesFactory;
+import name.ulbricht.gameoflife.settings.Settings;
 import name.ulbricht.gameoflife.settings.SettingsStore;
 import name.ulbricht.gameoflife.settings.WindowState;
 
@@ -114,6 +127,22 @@ class MainViewTest {
 
             assertEquals(before, window.viewModel.getViewport().toCell(450, 170));
             assertEquals(Generation.EMPTY, window.generation());
+            return null;
+        });
+    }
+
+    @Test
+    void leftButtonDrawsAfterALostReleaseOfTheRightButton() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            // a dialog has received the release
+            window.press(MouseButton.SECONDARY, new Cell(5, 5));
+            window.press(MouseButton.PRIMARY, new Cell(0, 0));
+            window.drag(MouseButton.PRIMARY, new Cell(2, 0));
+            window.release(MouseButton.PRIMARY, new Cell(2, 0));
+
+            assertEquals(Worlds.BLINKER, window.generation());
+            assertNull(window.worldView.getCursor());
             return null;
         });
     }
@@ -200,6 +229,20 @@ class MainViewTest {
     }
 
     @Test
+    void worldGetsTheFocusAfterAClickInTheLibrary() throws Exception {
+        final var window = onFxThread(Window::new);
+        onFxThread(() -> {
+            final var tree = window.library().getTree();
+            tree.requestFocus();
+            tree.fireEvent(new MouseEvent(MouseEvent.MOUSE_RELEASED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, false, false, false, false, false, false, null));
+            return null;
+        });
+
+        assertEquals(window.worldView, onFxThread(window.scene::getFocusOwner));
+    }
+
+    @Test
     void textFieldsKeepTheirKeys() throws Exception {
         onFxThread(() -> {
             final var window = new Window();
@@ -264,17 +307,90 @@ class MainViewTest {
             final var preview = window.colorInCell(window.scene.snapshot(null), new Cell(5, 5));
             assertNotEquals(0xfffbfbfb, preview);
             assertNotEquals(0xff1f6fb5, preview);
+            window.fire(MouseEvent.MOUSE_EXITED, MouseButton.NONE, -1, -1);
+            assertEquals(Optional.empty(), window.viewModel.getPreview());
 
             window.press(MouseButton.PRIMARY, new Cell(5, 5));
             window.drag(MouseButton.PRIMARY, new Cell(9, 9));
             window.release(MouseButton.PRIMARY, new Cell(9, 9));
-            assertEquals(Worlds.translate(Worlds.BLINKER, 4, 5), window.generation());
+            assertEquals(Worlds.BLINKER.translate(4, 5), window.generation());
             assertEquals("", window.text("hintLabel"));
 
             window.chooseFromLibrary("Glider");
             window.worldView.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false,
                     false, false));
             assertNull(window.viewModel.placingProperty().get());
+            return null;
+        });
+    }
+
+    @Test
+    void clickInTheLibraryChoosesThePattern() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            final var line = window.library().getTree().lookupAll(".tree-cell").stream().map(TreeCell.class::cast)
+                    .filter(cell -> "Blinker".equals(cell.getText())).findFirst().orElseThrow();
+            line.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, false, false, false, false, false, false, null));
+            assertEquals("Blinker", window.viewModel.placingProperty().get().name());
+            return null;
+        });
+    }
+
+    @Test
+    void spaceStartsTheSimulationRightAfterTheStart() throws Exception {
+        InMemoryPreferencesFactory.reset();
+        final var stage = onFxThread(() -> start(new GameOfLifeApp())).stage();
+        onFxThread(() -> {
+            final var scene = stage.getScene();
+            try {
+                scene.getFocusOwner().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SPACE, false,
+                        false, false, false));
+                scene.getFocusOwner().fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.SPACE, false,
+                        false, false, false));
+                assertEquals("Stop", scene.lookup("#runButton").getAccessibleText());
+                assertEquals(scene.lookup("#worldView"), scene.getFocusOwner());
+            } finally {
+                stage.close();
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void worldGetsTheFocusOfAHiddenLibrary() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.library().getSearchField().requestFocus();
+            window.<CheckMenuItem>control("libraryMenuItem").setSelected(false);
+            assertEquals(window.worldView, window.scene.getFocusOwner());
+            return null;
+        });
+    }
+
+    @Test
+    void shortcutsReachTheFileCommands(@TempDir final Path folder) throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            final var stage = new Stage();
+            stage.setScene(window.scene);
+            stage.show();
+            try {
+                window.worldView.requestFocus();
+                window.viewModel.edit(Worlds.BLINKER);
+                window.dialogs.setFile(folder.resolve("first.rle"));
+                window.typeShortcut(KeyCode.S);
+                assertTrue(Files.exists(folder.resolve("first.rle")));
+                window.dialogs.setFile(folder.resolve("second.rle"));
+                window.typeShortcut(KeyCode.S, true);
+                assertTrue(Files.exists(folder.resolve("second.rle")));
+                window.typeShortcut(KeyCode.N);
+                assertEquals(Generation.EMPTY, window.generation());
+                window.typeShortcut(KeyCode.O);
+                assertEquals(3, window.generation().population());
+            } finally {
+                stage.close();
+            }
             return null;
         });
     }
@@ -331,6 +447,147 @@ class MainViewTest {
             field.commitValue();
             assertEquals(Rule.parse("B36/S23"), window.viewModel.ruleProperty().get());
             assertEquals("HighLife (B36/S23)", field.getEditor().getText());
+            return null;
+        });
+    }
+
+    @Test
+    void worldGetsTheFocusAfterARuleWasChosenFromTheList() throws Exception {
+        final var window = onFxThread(Window::new);
+        final var stage = onFxThread(() -> {
+            final var shown = new Stage();
+            shown.setScene(window.scene);
+            shown.show();
+            window.ruleField().requestFocus();
+            window.ruleField().show();
+            window.ruleField().getSelectionModel().select(1);
+            window.ruleField().hide();
+            return shown;
+        });
+        onFxThread(() -> {
+            assertEquals(Rule.parse("B36/S23"), window.viewModel.ruleProperty().get());
+            assertEquals(window.worldView, window.scene.getFocusOwner());
+            stage.close();
+            return null;
+        });
+    }
+
+    @Test
+    void ruleInUseCanBeChosenWithTheEnterKey() throws Exception {
+        final var window = onFxThread(Window::new);
+        assertRuleInUseCanBeChosen(window, () -> {
+            window.ruleField().getEditor().setText("b3/s23");
+            window.type(KeyCode.ENTER);
+            assertEquals("Conway (B3/S23)", window.ruleField().getEditor().getText());
+        });
+    }
+
+    @Test
+    void ruleInUseCanBeChosenByLeavingTheField() throws Exception {
+        final var window = onFxThread(Window::new);
+        assertRuleInUseCanBeChosen(window, () -> {
+            window.ruleField().getEditor().setText("b3/s23");
+            window.worldView.requestFocus();
+            assertEquals("Conway (B3/S23)", window.ruleField().getEditor().getText());
+        });
+    }
+
+    @Test
+    void passingTheRuleFieldIsNoChoice() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.changeRule(Rule.parse("B36/S23"));
+            window.viewModel.showInitialPattern();
+            window.ruleField().requestFocus();
+            window.worldView.requestFocus();
+            window.viewModel.clear();
+            assertEquals(Rule.parse("B36/S23"), window.viewModel.ruleProperty().get());
+            return null;
+        });
+    }
+
+    @Test
+    void ruleInUseCanBeChosenWithAClickInTheList() throws Exception {
+        final var window = onFxThread(Window::new);
+        assertRuleInUseCanBeChosen(window, () -> {
+            window.ruleField().show();
+            final var list = ((ComboBoxListViewSkin<?>) window.ruleField().getSkin()).getPopupContent();
+            list.applyCss();
+            ((ListView<?>) list).layout();
+            final var line = list.lookupAll(".list-cell").stream().map(ListCell.class::cast)
+                    .filter(cell -> "Conway (B3/S23)".equals(cell.getText())).findFirst().orElseThrow();
+            line.fireEvent(new MouseEvent(MouseEvent.MOUSE_RELEASED, 5, 5, 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, false, false, false, false, false, false, null));
+            assertFalse(window.ruleField().isShowing());
+        });
+    }
+
+    @Test
+    void ruleInUseCanBeChosenWithTheEnterKeyInTheList() throws Exception {
+        final var window = onFxThread(Window::new);
+        assertRuleInUseCanBeChosen(window, () -> {
+            window.ruleField().show();
+            window.type(KeyCode.ENTER);
+            assertFalse(window.ruleField().isShowing());
+        });
+    }
+
+    /// The initial pattern has brought Conway's rule, but the user has chosen another one before.
+    private static void assertRuleInUseCanBeChosen(final Window window, final Runnable choice) throws Exception {
+        onFxThread(() -> {
+            final var stage = new Stage();
+            stage.setScene(window.scene);
+            stage.show();
+            try {
+                window.viewModel.changeRule(Rule.parse("B36/S23"));
+                window.viewModel.showInitialPattern();
+                window.viewModel.step();
+                window.ruleField().requestFocus();
+                choice.run();
+                assertEquals(1, window.viewModel.getSnapshot().number());
+                window.viewModel.clear();
+                assertEquals(Rule.CONWAY, window.viewModel.ruleProperty().get());
+            } finally {
+                stage.close();
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void statisticsStayReadableInTheSmallestWindow() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.changeRule(Rule.parse("B36/S23"));
+            window.viewModel.edit(Worlds.GLIDER.translate(99_999, 0).with(Worlds.GLIDER.cells()));
+            window.chooseFromLibrary("Glider");
+            window.scene.getRoot().resize(840, 400);
+            window.layout();
+            for (final var id : List.of("generationLabel", "populationLabel", "extentLabel", "zoomLabel")) {
+                final var label = window.<Label>control(id);
+                assertTrue(label.getWidth() >= label.prefWidth(-1), id);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void runningSimulationMovesOnByItself() throws Exception {
+        final var moved = new CompletableFuture<Void>();
+        final var window = onFxThread(Window::new);
+        onFxThread(() -> {
+            window.viewModel.edit(Worlds.GLIDER);
+            window.viewModel.snapshotProperty().subscribe(snapshot -> {
+                if (snapshot.number() > 0) {
+                    moved.complete(null);
+                }
+            });
+            window.<Button>control("runButton").fire();
+            return null;
+        });
+        moved.get(30, TimeUnit.SECONDS);
+        onFxThread(() -> {
+            window.<Button>control("runButton").fire();
             return null;
         });
     }
@@ -414,6 +671,90 @@ class MainViewTest {
     }
 
     @Test
+    void exitAsksAboutUnsavedChanges() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.press(MouseButton.PRIMARY, new Cell(0, 0));
+            window.release(MouseButton.PRIMARY, new Cell(0, 0));
+            window.dialogs.setChoice(Dialogs.UnsavedChoice.CANCEL);
+            window.fireMenuItem("Exit");
+            assertTrue(window.dialogs.wasAsked());
+            return null;
+        });
+    }
+
+    @Test
+    void closingTheWindowAsksAboutUnsavedChanges() throws Exception {
+        InMemoryPreferencesFactory.reset();
+        final var stage = onFxThread(() -> start(new GameOfLifeApp())).stage();
+        onFxThread(() -> {
+            final var worldView = stage.getScene().lookup("#worldView");
+            final var point = worldView.localToScene(20, 20);
+            for (final var type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED)) {
+                worldView.fireEvent(new MouseEvent(type, point.getX(), point.getY(), 0, 0, MouseButton.PRIMARY, 1,
+                        false, false, false, false, true, false, false, false, false, false, null));
+            }
+            requestClose(stage, ButtonData.CANCEL_CLOSE);
+            assertTrue(stage.isShowing());
+            requestClose(stage, ButtonData.NO);
+            assertFalse(stage.isShowing());
+            return null;
+        });
+    }
+
+    @Test
+    void dialogsReturnTheAnswer() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            final var stage = new Stage();
+            stage.setScene(window.scene);
+            stage.show();
+            try {
+                final var dialogs = new WindowDialogs(window.worldView);
+                answerNextDialog(ButtonData.YES);
+                assertEquals(Dialogs.UnsavedChoice.SAVE, dialogs.askAboutUnsavedChanges());
+                answerNextDialog(ButtonData.NO);
+                assertEquals(Dialogs.UnsavedChoice.DISCARD, dialogs.askAboutUnsavedChanges());
+                answerNextDialog(ButtonData.CANCEL_CLOSE);
+                assertEquals(Dialogs.UnsavedChoice.CANCEL, dialogs.askAboutUnsavedChanges());
+
+                answerNextDialog(ButtonData.YES);
+                assertTrue(dialogs.confirmOverwrite(Path.of("test.rle")));
+                answerNextDialog(ButtonData.CANCEL_CLOSE);
+                assertFalse(dialogs.confirmOverwrite(Path.of("test.rle")));
+
+                answerNextDialog(ButtonData.OK_DONE);
+                assertEquals(OptionalInt.of(40), dialogs.askForDensity(40));
+                answerNextDialog(ButtonData.CANCEL_CLOSE);
+                assertEquals(OptionalInt.empty(), dialogs.askForDensity(40));
+
+                answerNextDialog(ButtonData.OK_DONE);
+                dialogs.showError("Error");
+            } finally {
+                stage.close();
+            }
+            return null;
+        });
+    }
+
+    /// Closes a window like the user and answers the question that appears.
+    private static void requestClose(final Stage stage, final ButtonData answer) {
+        answerNextDialog(answer);
+        stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
+    }
+
+    /// Presses a button of the dialog that is shown next. Showing it blocks until then.
+    private static void answerNextDialog(final ButtonData answer) {
+        Platform.runLater(() -> {
+            final var dialog = javafx.stage.Window.getWindows().stream().map(window -> window.getScene().getRoot())
+                    .filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElseThrow();
+            final var type = dialog.getButtonTypes().stream()
+                    .filter(button -> button.getButtonData() == answer).findFirst().orElseThrow();
+            ((Button) dialog.lookupButton(type)).fire();
+        });
+    }
+
+    @Test
     void copiedWorldCanBePasted() throws Exception {
         onFxThread(() -> {
             final var window = new Window();
@@ -443,6 +784,8 @@ class MainViewTest {
             window.fireMenuItem("Random fill…");
             final var visible = window.viewModel.getViewport().visibleCells();
             assertEquals(0.5, (double) window.generation().population() / visible.width() / visible.height(), 0.05);
+            window.fireMenuItem("Random fill…");
+            assertEquals(50, window.dialogs.getOfferedDensity());
             return null;
         });
     }
@@ -554,12 +897,19 @@ class MainViewTest {
         final var first = onFxThread(() -> start(new GameOfLifeApp()));
         onFxThread(() -> {
             assertEquals("Game of Life", first.stage().getTitle());
+            assertEquals(List.of(16.0, 20.0, 24.0, 32.0, 40.0, 48.0, 64.0, 128.0, 256.0),
+                    first.stage().getIcons().stream().map(Image::getWidth).toList());
             first.stage().setX(40);
             first.stage().setY(30);
             first.stage().setWidth(900);
             first.stage().setHeight(600);
-            ((ToggleButton) first.stage().getScene().lookup("#libraryButton")).fire();
-            ((Slider) first.stage().getScene().lookup("#speedSlider")).setValue(25);
+            final var scene = first.stage().getScene();
+            ((SplitPane) scene.lookup("#splitPane")).setDividerPositions(0.4);
+            ((ToggleButton) scene.lookup("#libraryButton")).fire();
+            ((Slider) scene.lookup("#speedSlider")).setValue(25);
+            ((ComboBox<?>) scene.lookup("#ruleField")).getSelectionModel().select(1);
+            ((CheckMenuItem) menuItem(scene, "gridMenuItem")).setSelected(false);
+            menuItem(scene, "darkMenuItem").fire();
             return null;
         });
         onFxThread(() -> {
@@ -571,8 +921,12 @@ class MainViewTest {
         final var settings = new SettingsStore().load();
         assertEquals(new WindowState(40, 30, 900, 600, false), settings.window().orElseThrow());
         assertFalse(settings.library().visible());
+        assertEquals(0.4, settings.library().divider(), 0.01);
         assertTrue(settings.history().visible());
         assertEquals(25, settings.speed());
+        assertEquals(Rule.parse("B36/S23"), settings.rule());
+        assertFalse(settings.gridVisible());
+        assertEquals(Appearance.DARK, settings.appearance());
 
         // the divider is rounded to whole pixels, but must not wander from start to start
         for (var start = 0; start < 5; start++) {
@@ -589,6 +943,52 @@ class MainViewTest {
         assertEquals(settings.library(), later.library());
         assertEquals(settings.history().divider(), later.history().divider(), 1.0 / 500);
         assertEquals(settings.speed(), later.speed());
+        assertEquals(settings.rule(), later.rule());
+        assertEquals(settings.gridVisible(), later.gridVisible());
+        assertEquals(settings.appearance(), later.appearance());
+    }
+
+    private static MenuItem menuItem(final Scene scene, final String id) {
+        return ((MenuBar) scene.lookup(".menu-bar")).getMenus().stream().flatMap(MainViewTest::itemsOf)
+                .filter(item -> id.equals(item.getId())).findFirst().orElseThrow();
+    }
+
+    private static Stream<MenuItem> itemsOf(final Menu menu) {
+        return menu.getItems().stream()
+                .flatMap(item -> item instanceof final Menu submenu ? itemsOf(submenu) : Stream.of(item));
+    }
+
+    @Test
+    void unreachableWindowIsNotRestored() throws Exception {
+        final var stage = startWith(new WindowState(90_000, 90_000, 900, 600, false)).stage();
+        onFxThread(() -> {
+            assertTrue(stage.getX() < 90_000);
+            assertTrue(stage.getY() < 90_000);
+            stage.close();
+            return null;
+        });
+    }
+
+    @Test
+    void maximizedWindowIsRestoredAndKeepsItsNormalSize() throws Exception {
+        final var state = new WindowState(40, 30, 900, 600, true);
+        final var started = startWith(state);
+        onFxThread(() -> {
+            assertTrue(started.stage().isMaximized());
+            started.app().stop();
+            started.stage().close();
+            return null;
+        });
+
+        assertEquals(Optional.of(state), new SettingsStore().load().window());
+    }
+
+    private static StartedApp startWith(final WindowState window) throws Exception {
+        InMemoryPreferencesFactory.reset();
+        final var defaults = Settings.DEFAULTS;
+        new SettingsStore().save(new Settings(Optional.of(window), defaults.library(), defaults.history(),
+                defaults.appearance(), defaults.gridVisible(), defaults.speed(), defaults.rule(), defaults.folder()));
+        return onFxThread(() -> start(new GameOfLifeApp()));
     }
 
     private record StartedApp(GameOfLifeApp app, Stage stage) {
@@ -764,7 +1164,11 @@ class MainViewTest {
         }
 
         void typeShortcut(final KeyCode code) {
-            this.scene.getFocusOwner().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, true, false,
+            typeShortcut(code, false);
+        }
+
+        void typeShortcut(final KeyCode code, final boolean shift) {
+            this.scene.getFocusOwner().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, true, false,
                     false));
         }
 

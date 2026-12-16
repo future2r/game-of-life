@@ -56,6 +56,14 @@ class RleTest {
     }
 
     @Test
+    void keepsCommentsWithUnusualLineSeparators() throws RleException {
+        // the byte 0x85 is an ellipsis in older Windows files
+        final var pattern = RleReader.read("#C wait\u0085 more\no!".getBytes(StandardCharsets.ISO_8859_1));
+
+        assertEquals(List.of("#C wait\u0085 more"), pattern.comments());
+    }
+
+    @Test
     void headerIsOptional() throws RleException {
         assertEquals(new Pattern("", List.of(), Rule.CONWAY, Worlds.GLIDER), RleReader.read("bo$2bo$3o!"));
     }
@@ -74,6 +82,14 @@ class RleTest {
     }
 
     @Test
+    void readsTheRuleLineOfOlderFiles() throws RleException {
+        assertEquals(HIGH_LIFE, RleReader.read("#r 23/36\nx = 1, y = 1\no!").rule());
+        assertEquals(HIGH_LIFE, RleReader.read("#r B36/S23\no!").rule());
+        // the header is more precise
+        assertEquals(Rule.CONWAY, RleReader.read("#r 23/9\nx = 1, y = 1, rule = B3/S23\no!").rule());
+    }
+
+    @Test
     void countMaySpanLinesAndEmptyRowsAreSkipped() throws RleException {
         assertEquals(Worlds.of("""
                 ............O
@@ -87,6 +103,7 @@ class RleTest {
         "x = 3 y = 3~o!                          | INVALID_HEADER    | 1",
         "#N Test~x = 1, y = 1, rule = B03/S23~o! | UNSUPPORTED_RULE  | 2",
         "x = 1, y = 1, rule = B3/S23:T9,9~o!     | UNSUPPORTED_RULE  | 1",
+        "#N Test~#r 23/9~x = 1, y = 1~o!         | UNSUPPORTED_RULE  | 2",
         "x = 1, y = 1~o$~A!                      | INVALID_CHARACTER | 3",
         "Hello World                             | INVALID_CHARACTER | 1",
         "99999999999o!                           | TOO_LARGE         | 1",
@@ -103,7 +120,7 @@ class RleTest {
 
     @Test
     void writesTheCommonForm() {
-        final var moved = Worlds.translate(Worlds.GLIDER, -50, 70);
+        final var moved = Worlds.GLIDER.translate(-50, 70);
 
         assertEquals("""
                 #N Glider

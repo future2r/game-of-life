@@ -48,7 +48,6 @@ public final class MainViewModel {
     /// The highest speed in generations per second.
     public static final int MAX_SPEED = 60;
 
-    private static final int DEFAULT_SPEED = 10;
     private static final int DEFAULT_DENSITY = 30;
     private static final String FILE_EXTENSION = ".rle";
 
@@ -60,7 +59,7 @@ public final class MainViewModel {
     private final ReadOnlyBooleanWrapper running = new ReadOnlyBooleanWrapper(this, "running");
     private final ReadOnlyObjectWrapper<Viewport> viewport =
             new ReadOnlyObjectWrapper<>(this, "viewport", Viewport.INITIAL);
-    private final IntegerProperty speed = new SimpleIntegerProperty(this, "speed", DEFAULT_SPEED);
+    private final IntegerProperty speed = new SimpleIntegerProperty(this, "speed", Settings.DEFAULTS.speed());
     private final BooleanProperty gridVisible = new SimpleBooleanProperty(this, "gridVisible", true);
     private final BooleanProperty libraryVisible = new SimpleBooleanProperty(this, "libraryVisible", true);
     private final BooleanProperty historyVisible = new SimpleBooleanProperty(this, "historyVisible", true);
@@ -85,7 +84,7 @@ public final class MainViewModel {
     /// The rule a new, empty world begins with: the one the user chose last.
     private Rule preferredRule = Rule.CONWAY;
 
-    /// Whether the start state exists nowhere but here, so that going back to it makes the world modified.
+    /// Whether the file holds a later generation than the start state, so that going back makes the world modified.
     private boolean startUnsaved;
 
     /// The cell the current stroke has reached, or `null` while nothing is drawn.
@@ -223,7 +222,7 @@ public final class MainViewModel {
         return this.title;
     }
 
-    /// Whether the world contains cells drawn or placed by hand that are not saved.
+    /// Whether the world contains changes by hand or a start state that are not saved.
     ///
     /// @return the property
     public ReadOnlyBooleanProperty modifiedProperty() {
@@ -256,15 +255,17 @@ public final class MainViewModel {
     public void place(final Cell center) {
         final var pattern = this.placing.get();
         if (pattern != null) {
-            edit(this.simulation.getCurrent().with(pattern.centeredAt(center.x(), center.y()).cells()));
-            markModified();
+            if (pattern.cells().population() > 0) {
+                edit(this.simulation.getCurrent().with(pattern.centeredAt(center.x(), center.y()).cells()));
+                this.modified.set(true);
+            }
             cancelPlacing();
         }
     }
 
     /// Returns the cells the pattern that is being placed would add.
     ///
-    /// @return the preview, or empty if nothing is placed or the pointer is outside of the world
+    /// @return the preview, or empty if nothing is placed or the pointer is outside of the view
     public Optional<Generation> getPreview() {
         final var position = this.pointer.get();
         final var pattern = this.placing.get();
@@ -374,6 +375,9 @@ public final class MainViewModel {
         }
         this.folder = source.toAbsolutePath().getParent();
         try {
+            if (Files.size(source) > RleReader.MAX_FILE_SIZE) {
+                throw new RleException(RleException.Problem.TOO_LARGE, 1);
+            }
             open(RleReader.read(Files.readAllBytes(source)), source);
         } catch (final IOException e) {
             dialogs().showError(Messages.format("file.openFailed", source.getFileName(), describe(e)));
@@ -430,6 +434,10 @@ public final class MainViewModel {
         // the simulation may go on while the dialog is open: save what was visible before
         final var pattern = toPattern();
         final var number = this.simulation.getGenerationNumber();
+        if (!RleReader.isReadable(pattern.cells())) {
+            dialogs().showError(Messages.format("file.tooLarge", RleReader.MAX_POPULATION, RleReader.MAX_EXTENT));
+            return false;
+        }
         final var chosen = target != null ? target : chooseTarget();
         if (chosen == null) {
             return false;
@@ -442,7 +450,6 @@ public final class MainViewModel {
         }
         this.file.set(chosen);
         this.modified.set(false);
-        // the file now holds a later generation, so the start state exists only here
         this.startUnsaved = number > 0;
         return true;
     }
@@ -557,10 +564,12 @@ public final class MainViewModel {
         }
     }
 
-    /// Ends the stroke.
+    /// Ends the stroke. Does nothing if no stroke was begun.
     public void endStroke() {
-        this.strokeEnd = null;
-        this.clock.restart();
+        if (this.strokeEnd != null) {
+            this.strokeEnd = null;
+            this.clock.restart();
+        }
     }
 
     /// Adapts the visible part of the world to the size of the view.
@@ -597,6 +606,8 @@ public final class MainViewModel {
 
     /// Shows the whole world, or the area around (0, 0) if the world is empty.
     public void fitView() {
+        // the pointer is over another part of the world now, and a line to it is not wanted
+        endStroke();
         final var current = getViewport();
         this.viewport.set(this.simulation.getCurrent().bounds().map(current::fitted)
                 .orElseGet(() -> Viewport.INITIAL.resized(current.width(), current.height())));
@@ -605,7 +616,7 @@ public final class MainViewModel {
     private void applyRule(final Rule newRule) {
         if (!newRule.equals(this.simulation.getRule())) {
             // the current generation becomes the start state
-            this.startUnsaved = this.modified.get();
+            this.startUnsaved = false;
         }
         this.simulation.setRule(newRule);
         this.rule.set(newRule);
@@ -628,12 +639,7 @@ public final class MainViewModel {
     private void apply(final List<Cell> cells) {
         final var current = this.simulation.getCurrent();
         edit(this.erasing ? current.without(cells) : current.with(cells));
-        markModified();
-    }
-
-    private void markModified() {
         this.modified.set(true);
-        this.startUnsaved = true;
     }
 
     private void publish() {

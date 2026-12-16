@@ -62,6 +62,8 @@ public final class GameOfLifeApp extends Application {
         this.controller.applySettings(settings);
         settings.window().filter(GameOfLifeApp::isReachable).ifPresent(this::restoreWindow);
         primaryStage.show();
+        // otherwise the first button of the toolbar would get the keys, and space would clear the world
+        this.controller.focusWorld();
         trackWindow();
 
         // the dividers and the fitted pattern depend on the size of the window

@@ -166,6 +166,8 @@ public final class WorldView extends Region {
     private void handleMousePressed(final MouseEvent event) {
         requestFocus();
         if (event.getButton() == MouseButton.PRIMARY) {
+            // the release of the right button is missing if it came over a dialog
+            endDrag();
             final var cell = toCell(event);
             if (this.viewModel.placingProperty().get() != null) {
                 this.viewModel.place(cell);
@@ -194,9 +196,13 @@ public final class WorldView extends Region {
         if (event.getButton() == MouseButton.PRIMARY) {
             this.viewModel.endStroke();
         } else if (event.getButton() == MouseButton.SECONDARY) {
-            this.dragPosition = null;
-            setCursor(null);
+            endDrag();
         }
+    }
+
+    private void endDrag() {
+        this.dragPosition = null;
+        setCursor(null);
     }
 
     private void handleScroll(final ScrollEvent event) {

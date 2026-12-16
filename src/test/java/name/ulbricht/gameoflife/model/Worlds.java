@@ -48,10 +48,6 @@ public final class Worlds {
         return Generation.of(cells);
     }
 
-    public static Generation translate(final Generation generation, final int dx, final int dy) {
-        return Generation.of(generation.cells().stream().map(cell -> cell.translate(dx, dy)).toList());
-    }
-
     public static Generation advance(final Generation generation, final int steps) {
         var result = generation;
         for (var step = 0; step < steps; step++) {

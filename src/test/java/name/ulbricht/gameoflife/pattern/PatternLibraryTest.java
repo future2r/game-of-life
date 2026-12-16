@@ -89,7 +89,11 @@ class PatternLibraryTest {
     void methuselahsSettleWhenExpected(final String id, final int lifespan, final int population) {
         assertTrue(Category.METHUSELAHS.ids().contains(id));
 
-        assertEquals(population, Worlds.advance(cellsOf(id), lifespan).population());
+        var settled = Worlds.advance(cellsOf(id), lifespan);
+        for (var step = 0; step < 60; step++) {
+            assertEquals(population, settled.population());
+            settled = settled.next(Rule.CONWAY);
+        }
     }
 
     @Test

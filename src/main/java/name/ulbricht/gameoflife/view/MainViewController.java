@@ -21,6 +21,7 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
@@ -144,6 +145,7 @@ public final class MainViewController {
         initializeSpeed();
         initializeZoom();
         keepFocusOnWorld();
+        applySettings(Settings.DEFAULTS);
     }
 
     private void initializeSpeed() {
@@ -175,10 +177,11 @@ public final class MainViewController {
     private void keepFocusOnWorld() {
         for (final var control : List.of(this.newButton, this.openButton, this.saveButton,
                 this.libraryButton, this.historyButton, this.runButton, this.stepButton, this.resetButton,
-                this.speedSlider, this.fitButton, this.zoomSlider)) {
+                this.speedSlider, this.libraryView.getTree(), this.fitButton, this.zoomSlider)) {
             control.addEventFilter(MouseEvent.MOUSE_RELEASED,
-                    _ -> Platform.runLater(this.worldView::requestFocus));
+                    _ -> Platform.runLater(this::focusWorld));
         }
+        this.ruleField.setOnHidden(_ -> Platform.runLater(this::focusWorld));
     }
 
     private void showRunning(final boolean running) {
@@ -203,7 +206,7 @@ public final class MainViewController {
                 .orElseGet(() -> Messages.format("status.extent", 0, 0)));
     }
 
-    /// Takes over stored settings. The view must have its size already.
+    /// Takes over stored settings. The dividers get their exact position only if the view has its size already.
     ///
     /// @param settings the settings; the position of the window is not evaluated
     public void applySettings(final Settings settings) {
@@ -220,6 +223,11 @@ public final class MainViewController {
         return this.viewModel.getSettings(window, this.libraryArea.getState(), this.historyArea.getState());
     }
 
+    /// Gives the keys to the world.
+    public void focusWorld() {
+        this.worldView.requestFocus();
+    }
+
     /// Returns the view model.
     ///
     /// @return the state and the commands of the window
@@ -230,6 +238,12 @@ public final class MainViewController {
     private void initializeLibrary() {
         this.libraryMenuItem.selectedProperty().bindBidirectional(this.viewModel.libraryVisibleProperty());
         this.libraryButton.selectedProperty().bindBidirectional(this.viewModel.libraryVisibleProperty());
+        // before the area is removed, as the focus would move on to the first button
+        this.viewModel.libraryVisibleProperty().subscribe(visible -> {
+            if (!visible && this.libraryView.isFocusWithin()) {
+                focusWorld();
+            }
+        });
         this.libraryArea = new CollapsibleArea(this.splitPane, this.libraryView,
                 this.viewModel.libraryVisibleProperty());
         this.libraryView.setOnPatternChosen(pattern -> {
@@ -313,9 +327,40 @@ public final class MainViewController {
                 this.viewModel.changeRule(rule);
             }
         });
+        this.ruleField.skinProperty().subscribe(skin -> {
+            if (skin instanceof final ComboBoxListViewSkin<?> listSkin) {
+                final var list = listSkin.getPopupContent();
+                list.addEventFilter(MouseEvent.MOUSE_RELEASED, _ -> confirmRule(this.ruleField.getValue()));
+                list.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+                    if (event.getCode() == KeyCode.ENTER) {
+                        confirmRule(this.ruleField.getValue());
+                    }
+                });
+            }
+        });
+        this.ruleField.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                RuleConverter.parse(this.ruleField.getEditor().getText()).ifPresent(this::confirmRule);
+            }
+        });
+        this.ruleField.focusedProperty().subscribe(focused -> {
+            final var text = this.ruleField.getEditor().getText();
+            // just passing the field is no choice
+            if (!focused && !text.equals(this.ruleField.getConverter().toString(this.ruleField.getValue()))) {
+                RuleConverter.parse(text).ifPresent(this::confirmRule);
+            }
+        });
         this.ruleField.getEditor().textProperty().subscribe(text ->
                 this.ruleField.pseudoClassStateChanged(INVALID, RuleConverter.parse(text).isEmpty()));
         keepTextKeys(this.ruleField);
+    }
+
+    /// Takes the rule in use as the choice of the user. The rule field reports only a rule that differs from it.
+    private void confirmRule(final Rule rule) {
+        if (this.viewModel.ruleProperty().get().equals(rule)) {
+            this.viewModel.changeRule(rule);
+            this.ruleField.getEditor().setText(this.ruleField.getConverter().toString(rule));
+        }
     }
 
     /// Keeps the keys a text field needs away from the menu. Typing does not depend on these events.

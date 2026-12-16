@@ -115,10 +115,9 @@
     </top>
 
     <center>
-        <SplitPane fx:id="splitPane" styleClass="main-split-pane" dividerPositions="0.22">
+        <SplitPane fx:id="splitPane" styleClass="main-split-pane">
             <LibraryView fx:id="libraryView" SplitPane.resizableWithParent="false" />
-            <SplitPane fx:id="worldSplitPane" styleClass="main-split-pane" orientation="VERTICAL"
-                dividerPositions="0.84">
+            <SplitPane fx:id="worldSplitPane" styleClass="main-split-pane" orientation="VERTICAL">
                 <WorldView fx:id="worldView" />
                 <HistoryView fx:id="historyView" SplitPane.resizableWithParent="false" />
             </SplitPane>
@@ -127,16 +126,17 @@
 
     <bottom>
         <HBox styleClass="status-bar">
-            <Label fx:id="generationLabel" />
-            <Label fx:id="populationLabel" />
-            <Label fx:id="extentLabel" />
+            <!-- a minimum width of -Infinity is the preferred one: only the hint is cut off if the space is short -->
+            <Label fx:id="generationLabel" minWidth="-Infinity" />
+            <Label fx:id="populationLabel" minWidth="-Infinity" />
+            <Label fx:id="extentLabel" minWidth="-Infinity" />
             <Label fx:id="hintLabel" styleClass="hint-label" />
             <Region HBox.hgrow="ALWAYS" />
             <Button fx:id="fitButton" accessibleText="%toolbar.fit" onAction="#handleFit">
                 <graphic><Region styleClass="icon, fit-icon" /></graphic>
                 <tooltip><Tooltip text="%toolbar.fit" /></tooltip>
             </Button>
-            <Label text="%zoom.label" />
+            <Label text="%zoom.label" minWidth="-Infinity" />
             <Slider fx:id="zoomSlider" blockIncrement="0.1" accessibleText="%zoom.label" />
             <Label fx:id="zoomLabel" styleClass="value-label" />
         </HBox>

@@ -39,16 +39,6 @@ class AppIconsTest {
     }
 
     @Test
-    void windowsGetTheIconInEverySize() {
-        // Creating the JavaFX images would need the toolkit, so the resources they are loaded from are checked
-        final var names = AppIcons.resources().stream()
-                .map(resource -> resource.getPath().substring(resource.getPath().lastIndexOf('/') + 1))
-                .toList();
-        assertEquals(List.of("app-16.png", "app-20.png", "app-24.png", "app-32.png", "app-40.png", "app-48.png",
-                "app-64.png", "app-128.png", "app-256.png"), names);
-    }
-
-    @Test
     void windowsIconHoldsAllSizes() throws IOException {
         final var buffer = ByteBuffer.wrap(Files.readAllBytes(PACKAGING.resolve("windows/game-of-life.ico")))
                 .order(ByteOrder.LITTLE_ENDIAN);

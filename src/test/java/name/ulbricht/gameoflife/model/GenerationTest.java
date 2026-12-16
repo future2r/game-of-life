@@ -7,7 +7,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import static name.ulbricht.gameoflife.model.Worlds.advance;
-import static name.ulbricht.gameoflife.model.Worlds.translate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -41,14 +40,14 @@ class GenerationTest {
 
     @Test
     void gliderMovesDiagonallyInFourGenerations() {
-        assertEquals(translate(Worlds.GLIDER, 1, 1), advance(Worlds.GLIDER, 4));
+        assertEquals(Worlds.GLIDER.translate(1, 1), advance(Worlds.GLIDER, 4));
     }
 
     @Test
     void negativeCoordinatesBehaveLikePositiveOnes() {
-        final var far = translate(Worlds.GLIDER, -1_000_000, -2);
+        final var far = Worlds.GLIDER.translate(-1_000_000, -2);
 
-        assertEquals(translate(far, 1, 1), advance(far, 4));
+        assertEquals(far.translate(1, 1), advance(far, 4));
     }
 
     @Test
@@ -84,6 +83,13 @@ class GenerationTest {
 
         assertEquals(lonely, lonely.next(Rule.parse("B3/S0")));
         assertEquals(Generation.EMPTY, lonely.next(Rule.CONWAY));
+    }
+
+    @Test
+    void translateMovesEveryCell() {
+        final var world = Generation.of(List.of(new Cell(0, 0), new Cell(2, 1)));
+
+        assertEquals(Generation.of(List.of(new Cell(-3, 5), new Cell(-1, 6))), world.translate(-3, 5));
     }
 
     @Test

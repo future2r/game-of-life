@@ -15,13 +15,18 @@ import name.ulbricht.gameoflife.pattern.RleException.Problem;
 ///
 /// Comment lines start with `#`. A header names the size and the rule. The cells follow as runs of dead (`b`)
 /// and living (`o`) cells and ends of rows (`$`), each with an optional count in front, up to an exclamation
-/// mark. The header may be missing; the rule is then Conway's. The size in the header is not evaluated.
+/// mark. The size in the header is not evaluated. The header or its rule may be missing; the rule then comes from a
+/// `#r` line, which older files have, or is Conway's.
 public final class RleReader {
 
     /// The number of living cells a pattern may have at most. It protects against damaged files.
-    static final int MAX_POPULATION = 1_000_000;
+    public static final int MAX_POPULATION = 1_000_000;
 
-    private static final int MAX_EXTENT = 100_000_000;
+    /// The number of columns and of rows a pattern may have at most.
+    public static final int MAX_EXTENT = 100_000_000;
+
+    /// The number of bytes a file may have at most. Larger ones would not fit into the memory.
+    public static final long MAX_FILE_SIZE = 100_000_000;
 
     private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile(
             "x\\s*=\\s*\\d+\\s*,\\s*y\\s*=\\s*\\d+\\s*(?:,\\s*rule\\s*=\\s*(\\S+)\\s*)?",
@@ -32,9 +37,11 @@ public final class RleReader {
             "([0-8]*)/([0-8]*)");
 
     private static final String NAME_PREFIX = "#N";
+    private static final String RULE_PREFIX = "#r";
 
     /// A comment, but not the extended header of some programs, which looks like one and holds a position.
-    private static final java.util.regex.Pattern COMMENT = java.util.regex.Pattern.compile("#[COc](?!XRLE).*");
+    private static final java.util.regex.Pattern COMMENT = java.util.regex.Pattern.compile("#[COc](?!XRLE).*",
+            java.util.regex.Pattern.DOTALL);
 
     private static final String BYTE_ORDER_MARK = "\uFEFF";
 
@@ -42,7 +49,13 @@ public final class RleReader {
     private final List<String> comments = new ArrayList<>();
     private final List<Cell> cells = new ArrayList<>();
     private String name = "";
-    private Rule rule = Rule.CONWAY;
+    /// The rule of the header, or `null`.
+    private Rule rule;
+
+    /// The text and the number of the `#r` line, or `null`.
+    private String oldRule;
+    private int oldRuleLine;
+
     private int x;
     private int y;
     private int count;
@@ -69,6 +82,15 @@ public final class RleReader {
         return read(decode(content));
     }
 
+    /// Tells whether a world is small enough to be read again after it was written.
+    ///
+    /// @param world the world
+    /// @return `true` if it keeps all limits
+    public static boolean isReadable(final Generation world) {
+        return world.population() <= MAX_POPULATION && world.bounds()
+                .map(bounds -> bounds.width() <= MAX_EXTENT && bounds.height() <= MAX_EXTENT).orElse(true);
+    }
+
     private static String decode(final byte[] content) {
         try {
             // unlike the constructor of String, a new decoder reports what is not UTF-8
@@ -84,23 +106,33 @@ public final class RleReader {
             final var line = this.lines.get(index).strip();
             final var number = index + 1;
             if (line.startsWith("#")) {
-                readComment(line);
+                readComment(line, number);
             } else if (!cellsBegun && line.regionMatches(true, 0, "x", 0, 1)) {
                 readHeader(line, number);
                 cellsBegun = true;
             } else if (!line.isEmpty()) {
                 cellsBegun = true;
                 if (readCells(line, number)) {
-                    return new Pattern(this.name, this.comments, this.rule, Generation.of(this.cells));
+                    return new Pattern(this.name, this.comments, findRule(), Generation.of(this.cells));
                 }
             }
         }
         throw new RleException(Problem.MISSING_END, Math.max(1, this.lines.size()));
     }
 
-    private void readComment(final String line) {
+    private Rule findRule() throws RleException {
+        if (this.rule != null) {
+            return this.rule;
+        }
+        return this.oldRule == null ? Rule.CONWAY : readRule(this.oldRule, this.oldRuleLine);
+    }
+
+    private void readComment(final String line, final int number) {
         if (line.startsWith(NAME_PREFIX)) {
             this.name = line.substring(NAME_PREFIX.length()).strip();
+        } else if (line.startsWith(RULE_PREFIX)) {
+            this.oldRule = line.substring(RULE_PREFIX.length()).strip();
+            this.oldRuleLine = number;
         } else if (COMMENT.matcher(line).matches()) {
             this.comments.add(line);
         }

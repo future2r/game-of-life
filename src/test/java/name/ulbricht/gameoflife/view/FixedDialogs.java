@@ -3,13 +3,16 @@ package name.ulbricht.gameoflife.view;
 import java.nio.file.Path;
 import java.util.OptionalInt;
 
-/// Answers the dialogs with fixed values and keeps the last error.
+/// Answers the dialogs with fixed values and keeps what they were called with.
 final class FixedDialogs implements Dialogs {
 
     private Path file;
     private UnsavedChoice choice = UnsavedChoice.CANCEL;
     private OptionalInt density = OptionalInt.empty();
     private boolean overwrite;
+    private boolean asked;
+    private int offeredDensity;
+    private Path folder;
     private String error = "";
 
     void setFile(final Path file) {
@@ -28,17 +31,33 @@ final class FixedDialogs implements Dialogs {
         this.overwrite = overwrite;
     }
 
+    /// Tells whether there was a question about unsaved changes.
+    boolean wasAsked() {
+        return this.asked;
+    }
+
+    /// Returns the density the last question began with, in percent.
+    int getOfferedDensity() {
+        return this.offeredDensity;
+    }
+
+    Path getFolder() {
+        return this.folder;
+    }
+
     String getError() {
         return this.error;
     }
 
     @Override
     public Path chooseFileToOpen(final Path folder) {
+        this.folder = folder;
         return this.file;
     }
 
     @Override
     public Path chooseFileToSave(final Path folder) {
+        this.folder = folder;
         return this.file;
     }
 
@@ -49,11 +68,13 @@ final class FixedDialogs implements Dialogs {
 
     @Override
     public UnsavedChoice askAboutUnsavedChanges() {
+        this.asked = true;
         return this.choice;
     }
 
     @Override
     public OptionalInt askForDensity(final int percent) {
+        this.offeredDensity = percent;
         return this.density;
     }
 
