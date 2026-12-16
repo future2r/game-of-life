@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -12,15 +13,22 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.event.EventType;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuBar;
 import javafx.scene.control.Slider;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -32,14 +40,17 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
 
 import name.ulbricht.gameoflife.model.Cell;
 import name.ulbricht.gameoflife.model.Generation;
+import name.ulbricht.gameoflife.model.Rule;
 import name.ulbricht.gameoflife.model.Worlds;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// Operates the content of the main window. JavaFX runs on its headless platform (`test.jvm.options` in the
@@ -182,6 +193,238 @@ class MainViewTest {
     }
 
     @Test
+    void textFieldsKeepTheirKeys() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.edit(Worlds.GLIDER);
+            final var stage = new Stage();
+            stage.setScene(window.scene);
+            stage.show();
+            try {
+                for (final var field : List.of(window.library().getSearchField(), window.ruleField())) {
+                    field.requestFocus();
+                    for (final var key : List.of(KeyCode.SPACE, KeyCode.PERIOD, KeyCode.HOME, KeyCode.G, KeyCode.F)) {
+                        window.type(key);
+                    }
+                }
+                assertEquals(0, window.viewModel.getSnapshot().number());
+                assertFalse(window.viewModel.isRunning());
+                assertTrue(window.viewModel.gridVisibleProperty().get());
+            } finally {
+                stage.close();
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void libraryPatternFollowsThePointerUntilItIsPlaced() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.chooseFromLibrary("Blinker");
+            assertEquals("Click to place the pattern, Esc to cancel", window.text("hintLabel"));
+            window.move(new Cell(5, 5));
+            assertEquals(Generation.EMPTY, window.generation());
+            window.layout();
+            final var preview = window.colorInCell(window.scene.snapshot(null), new Cell(5, 5));
+            assertNotEquals(0xfffbfbfb, preview);
+            assertNotEquals(0xff1f6fb5, preview);
+
+            window.press(MouseButton.PRIMARY, new Cell(5, 5));
+            window.drag(MouseButton.PRIMARY, new Cell(9, 9));
+            window.release(MouseButton.PRIMARY, new Cell(9, 9));
+            assertEquals(Worlds.translate(Worlds.BLINKER, 4, 5), window.generation());
+            assertEquals("", window.text("hintLabel"));
+
+            window.chooseFromLibrary("Glider");
+            window.worldView.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false,
+                    false, false));
+            assertNull(window.viewModel.placingProperty().get());
+            return null;
+        });
+    }
+
+    @Test
+    void searchShowsOnlyMatchingPatterns() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.library().getSearchField().setText("GUN");
+            final var categories = window.library().getTree().getRoot().getChildren();
+            assertEquals(1, categories.size());
+            assertEquals(2, categories.getFirst().getChildren().size());
+            window.library().getSearchField().setText("");
+            assertEquals(5, categories.size());
+            return null;
+        });
+    }
+
+    @Test
+    void libraryCanBeHidden() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            final var splitPane = window.<SplitPane>control("splitPane");
+            final var button = window.<ToggleButton>control("libraryButton");
+            final var width = window.worldView.getWidth();
+            button.fire();
+            window.layout();
+            assertEquals(1, splitPane.getItems().size());
+            assertTrue(window.worldView.getWidth() > width);
+            assertFalse(window.<CheckMenuItem>control("libraryMenuItem").isSelected());
+            button.fire();
+            window.layout();
+            assertEquals(width, window.worldView.getWidth(), 2);
+            return null;
+        });
+    }
+
+    @Test
+    void ruleFieldChangesTheRuleAndIgnoresInvalidInput() throws Exception {
+        final var window = onFxThread(Window::new);
+        onFxThread(() -> {
+            final var field = window.ruleField();
+            assertEquals("Conway (B3/S23)", field.getEditor().getText());
+            field.getEditor().setText("B0/S");
+            assertTrue(field.getPseudoClassStates().contains(PseudoClass.getPseudoClass("invalid")));
+            field.commitValue();
+            return null;
+        });
+        onFxThread(() -> {
+            final var field = window.ruleField();
+            assertEquals(Rule.CONWAY, window.viewModel.ruleProperty().get());
+            assertEquals("Conway (B3/S23)", field.getEditor().getText());
+            field.getEditor().setText("b36/s23");
+            field.commitValue();
+            assertEquals(Rule.parse("B36/S23"), window.viewModel.ruleProperty().get());
+            assertEquals("HighLife (B36/S23)", field.getEditor().getText());
+            return null;
+        });
+    }
+
+    @Test
+    void savesAndOpensFiles(@TempDir final Path folder) throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.changeRule(Rule.parse("B36/S23"));
+            window.press(MouseButton.PRIMARY, new Cell(0, 0));
+            window.drag(MouseButton.PRIMARY, new Cell(2, 0));
+            window.release(MouseButton.PRIMARY, new Cell(2, 0));
+            assertEquals("*Game of Life", window.title());
+
+            window.dialogs.file = folder.resolve("test");
+            window.<Button>control("saveButton").fire();
+            final var file = folder.resolve("test.rle");
+            assertEquals("x = 3, y = 1, rule = B36/S23\n3o!\n", Files.readString(file));
+            assertEquals("test.rle – Game of Life", window.title());
+
+            final var other = new Window();
+            other.dialogs.file = file;
+            other.<Button>control("openButton").fire();
+            assertEquals(3, other.generation().population());
+            assertEquals(Rule.parse("B36/S23"), other.ruleField().getValue());
+            assertEquals("test.rle – Game of Life", other.title());
+            return null;
+        });
+    }
+
+    @Test
+    void failedOpenShowsTheReasonAndKeepsTheWorld(@TempDir final Path folder) throws Exception {
+        final var damaged = Files.writeString(folder.resolve("damaged.rle"), "x = 1, y = 1\n?!");
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.edit(Worlds.GLIDER);
+            window.dialogs.file = damaged;
+            window.<Button>control("openButton").fire();
+            assertTrue(window.dialogs.error.contains("damaged.rle"));
+            assertTrue(window.dialogs.error.contains("Line 2"));
+
+            window.dialogs.file = folder.resolve("missing.rle");
+            window.<Button>control("openButton").fire();
+            assertTrue(window.dialogs.error.contains("missing.rle"));
+            assertEquals(Worlds.GLIDER, window.generation());
+            return null;
+        });
+    }
+
+    @Test
+    void asksBeforeUnsavedChangesAreLost(@TempDir final Path folder) throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            final var newButton = window.<Button>control("newButton");
+            window.viewModel.edit(Worlds.GLIDER);
+            assertTrue(window.controller.confirmUnsavedChanges());
+            window.press(MouseButton.PRIMARY, new Cell(20, 20));
+            window.release(MouseButton.PRIMARY, new Cell(20, 20));
+
+            window.dialogs.choice = Dialogs.UnsavedChoice.CANCEL;
+            newButton.fire();
+            assertEquals(6, window.generation().population());
+
+            // saving is canceled in the file dialog
+            window.dialogs.choice = Dialogs.UnsavedChoice.SAVE;
+            newButton.fire();
+            assertEquals(6, window.generation().population());
+
+            window.dialogs.file = folder.resolve("saved.rle");
+            newButton.fire();
+            assertEquals(Generation.EMPTY, window.generation());
+            assertTrue(Files.exists(folder.resolve("saved.rle")));
+
+            window.press(MouseButton.PRIMARY, new Cell(0, 0));
+            window.release(MouseButton.PRIMARY, new Cell(0, 0));
+            window.dialogs.choice = Dialogs.UnsavedChoice.DISCARD;
+            newButton.fire();
+            assertEquals(Generation.EMPTY, window.generation());
+            return null;
+        });
+    }
+
+    @Test
+    void copiedWorldCanBePasted() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.viewModel.edit(Worlds.GLIDER);
+            window.fireMenuItem("Copy world");
+            window.fireMenuItem("Paste pattern");
+            assertEquals(Worlds.GLIDER, window.viewModel.placingProperty().get().cells());
+
+            window.viewModel.cancelPlacing();
+            final var content = new ClipboardContent();
+            content.putString("no pattern");
+            Clipboard.getSystemClipboard().setContent(content);
+            window.fireMenuItem("Paste pattern");
+            assertTrue(window.dialogs.error.contains("Line 1"));
+            assertNull(window.viewModel.placingProperty().get());
+            return null;
+        });
+    }
+
+    @Test
+    void randomFillUsesTheChosenDensity() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.fireMenuItem("Random fill…");
+            assertEquals(Generation.EMPTY, window.generation());
+            window.dialogs.density = OptionalInt.of(50);
+            window.fireMenuItem("Random fill…");
+            final var visible = window.viewModel.getViewport().visibleCells();
+            assertEquals(0.5, (double) window.generation().population() / visible.width() / visible.height(), 0.05);
+            return null;
+        });
+    }
+
+    @Test
+    void startsWithTheGosperGliderGun() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.controller.showInitialPattern();
+            assertEquals(36, window.generation().population());
+            assertFalse(window.viewModel.isRunning());
+            assertEquals("Game of Life", window.title());
+            return null;
+        });
+    }
+
+    @Test
     void speedSliderSetsWholeGenerationsPerSecond() throws Exception {
         onFxThread(() -> {
             final var window = new Window();
@@ -222,8 +465,11 @@ class MainViewTest {
         Files.createDirectories(file.getParent());
         final var image = onFxThread(() -> {
             final var window = new Window();
-            window.viewModel.edit(Worlds.advance(Worlds.GOSPER_GLIDER_GUN, 100));
+            window.controller.showInitialPattern();
+            window.viewModel.edit(Worlds.advance(window.generation(), 100));
             window.viewModel.fitView();
+            window.chooseFromLibrary("Pulsar");
+            window.move(window.viewModel.getViewport().toCell(200, 450));
             window.layout();
             return window.scene.snapshot(null);
         });
@@ -260,12 +506,17 @@ class MainViewTest {
         private final MainViewModel viewModel;
         private final Scene scene;
         private final WorldView worldView;
-        private final FXMLLoader loader = MainView.createLoader();
+        private final FXMLLoader loader;
+        private final MainViewController controller;
+        private final FixedDialogs dialogs = new FixedDialogs();
 
         Window() throws Exception {
-            final Parent root = this.loader.load();
+            this.loader = MainView.load();
+            final Parent root = this.loader.getRoot();
             this.scene = new Scene(root, WIDTH, HEIGHT);
             this.viewModel = control("viewModel");
+            this.controller = this.loader.getController();
+            this.controller.setDialogs(this.dialogs);
             this.worldView = control("worldView");
             layout();
         }
@@ -286,6 +537,44 @@ class MainViewTest {
 
         String text(final String id) {
             return this.<Label>control(id).getText();
+        }
+
+        LibraryView library() {
+            return control("libraryView");
+        }
+
+        ComboBox<Rule> ruleField() {
+            return control("ruleField");
+        }
+
+        String title() {
+            return this.controller.titleProperty().getValue();
+        }
+
+        void chooseFromLibrary(final String name) {
+            final var tree = library().getTree();
+            for (final var category : tree.getRoot().getChildren()) {
+                for (final var item : category.getChildren()) {
+                    if (item.getValue().text().equals(name)) {
+                        tree.getSelectionModel().select(item);
+                        tree.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false,
+                                false));
+                        return;
+                    }
+                }
+            }
+            throw new AssertionError("No pattern " + name);
+        }
+
+        void fireMenuItem(final String text) {
+            final var menuBar = (MenuBar) this.scene.getRoot().lookup(".menu-bar");
+            menuBar.getMenus().stream().flatMap(menu -> menu.getItems().stream())
+                    .filter(item -> item.getText() != null && item.getText().replace("_", "").equals(text))
+                    .findFirst().orElseThrow().fire();
+        }
+
+        void move(final Cell cell) {
+            fire(MouseEvent.MOUSE_MOVED, MouseButton.NONE, cell);
         }
 
         void press(final MouseButton button, final Cell cell) {
@@ -332,6 +621,40 @@ class MainViewTest {
             final var viewport = this.viewModel.getViewport();
             final var center = viewport.cellSize() / 2;
             fire(type, button, viewport.toScreenX(cell.x()) + center, viewport.toScreenY(cell.y()) + center);
+        }
+    }
+
+    /// Answers the dialogs with fixed values.
+    private static final class FixedDialogs implements Dialogs {
+
+        private Path file;
+        private UnsavedChoice choice = UnsavedChoice.CANCEL;
+        private OptionalInt density = OptionalInt.empty();
+        private String error = "";
+
+        @Override
+        public Path chooseFileToOpen(final Path folder) {
+            return this.file;
+        }
+
+        @Override
+        public Path chooseFileToSave(final Path folder) {
+            return this.file;
+        }
+
+        @Override
+        public UnsavedChoice askAboutUnsavedChanges() {
+            return this.choice;
+        }
+
+        @Override
+        public OptionalInt askForDensity(final int percent) {
+            return this.density;
+        }
+
+        @Override
+        public void showError(final String message) {
+            this.error = message;
         }
     }
 }

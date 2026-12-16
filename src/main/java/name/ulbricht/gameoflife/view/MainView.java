@@ -3,7 +3,6 @@ package name.ulbricht.gameoflife.view;
 import java.io.IOException;
 
 import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
 
 import name.ulbricht.gameoflife.Messages;
 
@@ -15,14 +14,11 @@ public final class MainView {
 
     /// Loads the main view from its FXML file.
     ///
-    /// @return the root node
+    /// @return the loader, which holds the root node and the [MainViewController]
     /// @throws IOException if the FXML file cannot be loaded
-    public static Parent load() throws IOException {
-        return createLoader().load();
-    }
-
-    /// Creates the loader; tests use it to get hold of the view model as well.
-    static FXMLLoader createLoader() {
-        return new FXMLLoader(MainView.class.getResource("MainView.fxml"), Messages.getBundle());
+    public static FXMLLoader load() throws IOException {
+        final var loader = new FXMLLoader(MainView.class.getResource("MainView.fxml"), Messages.getBundle());
+        loader.load();
+        return loader;
     }
 }

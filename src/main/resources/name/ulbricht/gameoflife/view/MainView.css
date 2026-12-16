@@ -60,3 +60,47 @@
 .fit-icon {
     -fx-shape: "M0 0H5V2H2V5H0Z M9 0H14V5H12V2H9Z M0 9H2V12H5V14H0Z M12 9H14V14H9V12H12Z";
 }
+
+.open-icon {
+    -fx-shape: "M0 1H5L7 3H13V5H3L1.5 10L0 11Z M3.5 6H15L13 12H1.5Z";
+}
+
+.save-icon {
+    -fx-shape: "M0 0H11L14 3V14H0Z M3 1.5V5H10V1.5Z M3 8V12.5H11V8Z";
+}
+
+.library-icon {
+    -fx-shape: "M0 0H6V6H0Z M8 0H14V6H8Z M0 8H6V14H0Z M8 8H14V14H8Z";
+}
+
+.main-split-pane {
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+}
+
+.library-view {
+    -fx-spacing: 0.5em;
+    -fx-padding: 0.5em;
+}
+
+.pattern-cells {
+    -fx-background-color: #1f6fb5;
+}
+
+.tree-cell:selected .pattern-cells {
+    -fx-background-color: -fx-text-background-color;
+}
+
+.rule-field {
+    -fx-pref-width: 17em;
+}
+
+.rule-field:invalid {
+    -fx-text-box-border: #c62828;
+    -fx-focus-color: #c62828;
+    -fx-faint-focus-color: #c6282822;
+}
+
+.hint-label {
+    -fx-font-style: italic;
+}

@@ -1,0 +1,39 @@
+package name.ulbricht.gameoflife.view;
+
+import java.nio.file.Path;
+import java.util.OptionalInt;
+
+/// The questions and messages the main window shows in windows of their own. Tests answer them in code.
+interface Dialogs {
+
+    /// What to do with unsaved changes.
+    enum UnsavedChoice { SAVE, DISCARD, CANCEL }
+
+    /// Asks for the file to open.
+    ///
+    /// @param folder the folder to begin with, or `null`
+    /// @return the file, or `null` if the user canceled
+    Path chooseFileToOpen(Path folder);
+
+    /// Asks for the file to save to.
+    ///
+    /// @param folder the folder to begin with, or `null`
+    /// @return the file, or `null` if the user canceled
+    Path chooseFileToSave(Path folder);
+
+    /// Asks what to do with unsaved changes.
+    ///
+    /// @return the choice
+    UnsavedChoice askAboutUnsavedChanges();
+
+    /// Asks for the density of a random world.
+    ///
+    /// @param percent the density to begin with, in percent
+    /// @return the density in percent, or empty if the user canceled
+    OptionalInt askForDensity(int percent);
+
+    /// Shows an error message.
+    ///
+    /// @param message the localized message
+    void showError(String message);
+}

@@ -1,11 +1,18 @@
 package name.ulbricht.gameoflife.view;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import name.ulbricht.gameoflife.model.Cell;
 import name.ulbricht.gameoflife.model.Generation;
+import name.ulbricht.gameoflife.model.Rule;
 import name.ulbricht.gameoflife.model.Worlds;
+import name.ulbricht.gameoflife.pattern.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -120,6 +127,74 @@ class MainViewModelTest {
 
         this.viewModel.clear();
         assertEquals(new Cell(0, 0), this.viewModel.getViewport().toCell(200, 150));
+    }
+
+    @Test
+    void placingAddsThePatternAroundThePointer() {
+        final var pattern = new Pattern("", List.of(), Rule.parse("B36/S23"), Worlds.BLINKER);
+        this.viewModel.edit(Generation.EMPTY);
+        this.viewModel.beginPlacing(pattern);
+        assertEquals(Optional.empty(), this.viewModel.getPreview());
+
+        this.viewModel.pointerProperty().set(new Cell(10, 20));
+        final var expected = Worlds.translate(Worlds.BLINKER, 9, 20);
+        assertEquals(Optional.of(expected), this.viewModel.getPreview());
+        assertShows(Generation.EMPTY, 0);
+
+        this.viewModel.place(new Cell(10, 20));
+        assertShows(expected, 0);
+        assertEquals(Optional.empty(), this.viewModel.getPreview());
+        assertEquals(Rule.CONWAY, this.viewModel.ruleProperty().get());
+        assertTrue(this.viewModel.modifiedProperty().get());
+    }
+
+    @Test
+    void openReplacesWorldAndRule() {
+        final var file = Path.of("test.rle");
+        final var pattern = new Pattern("Name", List.of("#C Comment"), Rule.parse("B36/S23"), Worlds.BLINKER);
+        this.viewModel.toggleRunning();
+        this.viewModel.beginStroke(new Cell(9, 9));
+        this.viewModel.endStroke();
+        this.viewModel.open(pattern, file);
+
+        assertFalse(this.viewModel.isRunning());
+        assertFalse(this.viewModel.modifiedProperty().get());
+        assertEquals(file, this.viewModel.fileProperty().get());
+        assertEquals(pattern.rule(), this.viewModel.ruleProperty().get());
+        assertShows(Worlds.translate(Worlds.BLINKER, -1, 0), 0);
+        assertEquals(pattern.name(), this.viewModel.toPattern().name());
+        assertEquals(pattern.comments(), this.viewModel.toPattern().comments());
+
+        this.viewModel.clear();
+        assertEquals(null, this.viewModel.fileProperty().get());
+        assertEquals("", this.viewModel.toPattern().name());
+    }
+
+    @Test
+    void onlyDrawingAndPlacingModify() {
+        this.viewModel.step();
+        this.viewModel.changeRule(Rule.parse("B36/S23"));
+        this.viewModel.fillRandomly(0.3, new Random(1));
+        assertFalse(this.viewModel.modifiedProperty().get());
+
+        this.viewModel.beginStroke(new Cell(0, 0));
+        this.viewModel.endStroke();
+        assertTrue(this.viewModel.modifiedProperty().get());
+        this.viewModel.step();
+        assertTrue(this.viewModel.modifiedProperty().get());
+
+        this.viewModel.markSaved(Path.of("test.rle"));
+        assertFalse(this.viewModel.modifiedProperty().get());
+    }
+
+    @Test
+    void randomFillStaysInTheVisibleArea() {
+        this.viewModel.dragView(-5_000, 3_000);
+        this.viewModel.fillRandomly(0.5, new Random(1));
+        final var visible = this.viewModel.getViewport().visibleCells();
+        final var filled = this.viewModel.getSnapshot().generation().bounds().orElseThrow();
+
+        assertEquals(visible, filled);
     }
 
     private void assertShows(final Generation generation, final long number) {

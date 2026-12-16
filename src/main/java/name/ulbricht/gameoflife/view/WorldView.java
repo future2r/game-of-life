@@ -17,6 +17,9 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 
+import name.ulbricht.gameoflife.model.Cell;
+import name.ulbricht.gameoflife.model.Generation;
+
 /// Shows the visible part of the world and lets the user draw, move and zoom with the mouse.
 ///
 /// The colors come from the style sheet: `-world-cell-color`, `-world-grid-color` and the ordinary
@@ -31,6 +34,8 @@ public final class WorldView extends Region {
             STYLES.createColorCssMetaData("-world-grid-color", view -> view.gridColor, Color.LIGHTGRAY);
 
     private static final double ZOOM_PER_SCROLL_PIXEL = 1.0025;
+
+    private static final double PREVIEW_OPACITY = 0.45;
 
     /// The grid is invisible at the first cell size and fully visible from the second one on.
     private static final double GRID_HIDDEN_SIZE = 4;
@@ -64,12 +69,16 @@ public final class WorldView extends Region {
         viewModel.snapshotProperty().subscribe(this::requestLayout);
         viewModel.viewportProperty().subscribe(this::requestLayout);
         viewModel.gridVisibleProperty().subscribe(this::requestLayout);
+        viewModel.placingProperty().subscribe(this::requestLayout);
+        viewModel.pointerProperty().subscribe(_ -> showPointer());
         this.cellColor.subscribe(this::requestLayout);
         this.gridColor.subscribe(this::requestLayout);
 
         widthProperty().subscribe(() -> viewModel.resizeView(getWidth(), getHeight()));
         heightProperty().subscribe(() -> viewModel.resizeView(getWidth(), getHeight()));
 
+        setOnMouseMoved(this::updatePointer);
+        setOnMouseExited(_ -> viewModel.pointerProperty().set(null));
         setOnMousePressed(this::handleMousePressed);
         setOnMouseDragged(this::handleMouseDragged);
         setOnMouseReleased(this::handleMouseReleased);
@@ -96,17 +105,22 @@ public final class WorldView extends Region {
         // clearing leaves the background to the style sheet
         graphics.clearRect(0, 0, getWidth(), getHeight());
         if (this.viewModel != null) {
-            drawCells(graphics);
+            drawCells(graphics, this.viewModel.getSnapshot().generation());
+            this.viewModel.getPreview().ifPresent(preview -> {
+                graphics.setGlobalAlpha(PREVIEW_OPACITY);
+                drawCells(graphics, preview);
+                graphics.setGlobalAlpha(1);
+            });
             drawGrid(graphics);
         }
     }
 
-    private void drawCells(final GraphicsContext graphics) {
+    private void drawCells(final GraphicsContext graphics, final Generation generation) {
         final var viewport = this.viewModel.getViewport();
         final var first = viewport.toCell(0, 0);
         final var last = viewport.toCell(getWidth(), getHeight());
         graphics.setFill(this.cellColor.get());
-        for (final var cell : this.viewModel.getSnapshot().generation().cells()) {
+        for (final var cell : generation.cells()) {
             if (cell.x() >= first.x() && cell.x() <= last.x() && cell.y() >= first.y() && cell.y() <= last.y()) {
                 // snapped edges keep the cells sharp and without gaps at every zoom
                 final var left = snapPositionX(viewport.toScreenX(cell.x()));
@@ -135,10 +149,29 @@ public final class WorldView extends Region {
         }
     }
 
+    private Cell toCell(final MouseEvent event) {
+        return this.viewModel.getViewport().toCell(event.getX(), event.getY());
+    }
+
+    private void updatePointer(final MouseEvent event) {
+        this.viewModel.pointerProperty().set(toCell(event));
+    }
+
+    private void showPointer() {
+        if (this.viewModel.placingProperty().get() != null) {
+            requestLayout();
+        }
+    }
+
     private void handleMousePressed(final MouseEvent event) {
         requestFocus();
         if (event.getButton() == MouseButton.PRIMARY) {
-            this.viewModel.beginStroke(this.viewModel.getViewport().toCell(event.getX(), event.getY()));
+            final var cell = toCell(event);
+            if (this.viewModel.placingProperty().get() != null) {
+                this.viewModel.place(cell);
+            } else {
+                this.viewModel.beginStroke(cell);
+            }
         } else if (event.getButton() == MouseButton.SECONDARY) {
             this.dragPosition = new Point2D(event.getX(), event.getY());
             setCursor(Cursor.CLOSED_HAND);
@@ -152,8 +185,9 @@ public final class WorldView extends Region {
             this.dragPosition = position;
             this.viewModel.dragView(distance.getX(), distance.getY());
         } else {
-            this.viewModel.continueStroke(this.viewModel.getViewport().toCell(event.getX(), event.getY()));
+            this.viewModel.continueStroke(toCell(event));
         }
+        updatePointer(event);
     }
 
     private void handleMouseReleased(final MouseEvent event) {

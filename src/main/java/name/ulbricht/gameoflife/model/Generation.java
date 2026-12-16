@@ -94,6 +94,17 @@ public final class Generation {
         return new Generation(changed);
     }
 
+    /// Returns this generation moved to another place.
+    ///
+    /// @param dx the number of columns to the right, negative to the left
+    /// @param dy the number of rows down, negative for up
+    /// @return the moved generation
+    public Generation translate(final int dx, final int dy) {
+        final var moved = new HashSet<Cell>();
+        this.cells.forEach(cell -> moved.add(cell.translate(dx, dy)));
+        return new Generation(moved);
+    }
+
     /// Computes the generation that follows this one.
     ///
     /// @param rule the rule to apply

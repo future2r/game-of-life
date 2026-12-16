@@ -3,11 +3,13 @@ package name.ulbricht.gameoflife;
 import java.io.IOException;
 
 import javafx.application.Application;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import name.ulbricht.gameoflife.view.MainView;
+import name.ulbricht.gameoflife.view.MainViewController;
 
 /// The JavaFX application of the Game of Life; [Main] launches it.
 public final class GameOfLifeApp extends Application {
@@ -26,11 +28,24 @@ public final class GameOfLifeApp extends Application {
     public void start(final Stage primaryStage) throws IOException {
         // On small or highly scaled screens, leave room for the title bar and the taskbar.
         final var screen = Screen.getPrimary().getVisualBounds();
-        primaryStage.setScene(new Scene(MainView.load(),
+        final var loader = MainView.load();
+        final Parent root = loader.getRoot();
+        final MainViewController controller = loader.getController();
+        primaryStage.setScene(new Scene(root,
                 Math.min(WINDOW_WIDTH, screen.getWidth() * 0.9), Math.min(WINDOW_HEIGHT, screen.getHeight() * 0.85)));
-        primaryStage.setTitle(Messages.format("application.title"));
+        primaryStage.titleProperty().bind(controller.titleProperty());
+        primaryStage.setOnCloseRequest(event -> {
+            if (!controller.confirmUnsavedChanges()) {
+                event.consume();
+            }
+        });
         primaryStage.setMinWidth(MIN_WINDOW_WIDTH);
         primaryStage.setMinHeight(MIN_WINDOW_HEIGHT);
         primaryStage.show();
+
+        // the pattern is fitted into the view, so the view needs its size first
+        root.applyCss();
+        root.layout();
+        controller.showInitialPattern();
     }
 }

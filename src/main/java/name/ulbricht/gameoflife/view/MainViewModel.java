@@ -1,19 +1,27 @@
 package name.ulbricht.gameoflife.view;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import java.util.random.RandomGenerator;
 
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleObjectProperty;
 
 import name.ulbricht.gameoflife.model.Cell;
 import name.ulbricht.gameoflife.model.Generation;
+import name.ulbricht.gameoflife.model.Rule;
 import name.ulbricht.gameoflife.model.Simulation;
+import name.ulbricht.gameoflife.pattern.Pattern;
+import name.ulbricht.gameoflife.pattern.RandomFill;
 
 /// State and commands of the main window.
 public final class MainViewModel {
@@ -36,6 +44,17 @@ public final class MainViewModel {
             new ReadOnlyObjectWrapper<>(this, "viewport", Viewport.INITIAL);
     private final IntegerProperty speed = new SimpleIntegerProperty(this, "speed", DEFAULT_SPEED);
     private final BooleanProperty gridVisible = new SimpleBooleanProperty(this, "gridVisible", true);
+    private final BooleanProperty libraryVisible = new SimpleBooleanProperty(this, "libraryVisible", true);
+
+    private final ReadOnlyObjectWrapper<Rule> rule = new ReadOnlyObjectWrapper<>(this, "rule", Rule.CONWAY);
+    private final ReadOnlyObjectWrapper<Pattern> placing = new ReadOnlyObjectWrapper<>(this, "placing");
+    private final ObjectProperty<Cell> pointer = new SimpleObjectProperty<>(this, "pointer");
+    private final ReadOnlyObjectWrapper<Path> file = new ReadOnlyObjectWrapper<>(this, "file");
+    private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
+
+    /// Name and comments of the opened file, kept for saving.
+    private String name = "";
+    private List<String> comments = List.of();
 
     /// The cell the current stroke has reached, or `null` while nothing is drawn.
     private Cell strokeEnd;
@@ -109,6 +128,131 @@ public final class MainViewModel {
         return this.gridVisible;
     }
 
+    /// Whether the library is shown.
+    ///
+    /// @return the property
+    public BooleanProperty libraryVisibleProperty() {
+        return this.libraryVisible;
+    }
+
+    /// The rule of the simulation.
+    ///
+    /// @return the property; [#changeRule(Rule)] changes it
+    public ReadOnlyObjectProperty<Rule> ruleProperty() {
+        return this.rule.getReadOnlyProperty();
+    }
+
+    /// The pattern that follows the pointer until it is placed.
+    ///
+    /// @return the property; its value is `null` while nothing is placed
+    public ReadOnlyObjectProperty<Pattern> placingProperty() {
+        return this.placing.getReadOnlyProperty();
+    }
+
+    /// The cell under the pointer.
+    ///
+    /// @return the property; its value is `null` while the pointer is outside of the world
+    public ObjectProperty<Cell> pointerProperty() {
+        return this.pointer;
+    }
+
+    /// The file the world was opened from or saved to.
+    ///
+    /// @return the property; its value is `null` if there is no such file
+    public ReadOnlyObjectProperty<Path> fileProperty() {
+        return this.file.getReadOnlyProperty();
+    }
+
+    /// Whether cells were drawn or placed since the world was last opened or saved.
+    ///
+    /// @return the property
+    public ReadOnlyBooleanProperty modifiedProperty() {
+        return this.modified.getReadOnlyProperty();
+    }
+
+    /// Changes the rule. The current generation becomes the new start state.
+    ///
+    /// @param newRule the rule
+    public void changeRule(final Rule newRule) {
+        this.simulation.setRule(newRule);
+        this.rule.set(newRule);
+        publish();
+    }
+
+    /// Lets a pattern follow the pointer until it is placed or the placing is canceled.
+    ///
+    /// @param pattern the pattern to place
+    public void beginPlacing(final Pattern pattern) {
+        this.placing.set(pattern);
+    }
+
+    /// Stops placing without changing the world.
+    public void cancelPlacing() {
+        this.placing.set(null);
+    }
+
+    /// Adds the cells of the pattern that is being placed to the world. Does nothing if there is none.
+    ///
+    /// @param center the cell the center of the pattern comes to
+    public void place(final Cell center) {
+        final var pattern = this.placing.get();
+        if (pattern != null) {
+            edit(this.simulation.getCurrent().with(pattern.centeredAt(center.x(), center.y()).cells()));
+            this.modified.set(true);
+            cancelPlacing();
+        }
+    }
+
+    /// Returns the cells the pattern that is being placed would add.
+    ///
+    /// @return the preview, or empty if nothing is placed or the pointer is outside of the world
+    public Optional<Generation> getPreview() {
+        final var center = this.pointer.get();
+        final var pattern = this.placing.get();
+        return center == null || pattern == null
+                ? Optional.empty()
+                : Optional.of(pattern.centeredAt(center.x(), center.y()));
+    }
+
+    /// Stops the simulation and shows a pattern with its rule as the new world.
+    ///
+    /// @param pattern the new world
+    /// @param source  the file it comes from, or `null`
+    public void open(final Pattern pattern, final Path source) {
+        stop();
+        this.name = pattern.name();
+        this.comments = pattern.comments();
+        changeRule(pattern.rule());
+        replaceWorld(pattern.centeredAt(0, 0), source);
+        fitView();
+    }
+
+    /// Stops the simulation and fills the visible area with random cells.
+    ///
+    /// @param density the share of living cells, greater than 0 and at most 1
+    /// @param random  the source of random numbers
+    public void fillRandomly(final double density, final RandomGenerator random) {
+        stop();
+        this.name = "";
+        this.comments = List.of();
+        replaceWorld(RandomFill.create(getViewport().visibleCells(), density, random), null);
+    }
+
+    /// Returns the current generation as a pattern to save or to copy.
+    ///
+    /// @return the pattern with the rule, and with the name and the comments of the file it was opened from
+    public Pattern toPattern() {
+        return new Pattern(this.name, this.comments, this.simulation.getRule(), this.simulation.getCurrent());
+    }
+
+    /// Records that the world was saved.
+    ///
+    /// @param target the file it was saved to
+    public void markSaved(final Path target) {
+        this.file.set(target);
+        this.modified.set(false);
+    }
+
     /// Starts the simulation, or stops it if it is running.
     public void toggleRunning() {
         this.clock.restart();
@@ -129,10 +273,12 @@ public final class MainViewModel {
         publish();
     }
 
-    /// Stops the simulation and begins with an empty world.
+    /// Stops the simulation and begins with an empty world. The rule stays.
     public void clear() {
         stop();
-        edit(Generation.EMPTY);
+        this.name = "";
+        this.comments = List.of();
+        replaceWorld(Generation.EMPTY, null);
         fitView();
     }
 
@@ -220,6 +366,13 @@ public final class MainViewModel {
                 .orElseGet(() -> Viewport.INITIAL.resized(current.width(), current.height())));
     }
 
+    private void replaceWorld(final Generation world, final Path source) {
+        cancelPlacing();
+        edit(world);
+        this.file.set(source);
+        this.modified.set(false);
+    }
+
     private void stop() {
         this.running.set(false);
     }
@@ -227,6 +380,7 @@ public final class MainViewModel {
     private void apply(final List<Cell> cells) {
         final var current = this.simulation.getCurrent();
         edit(this.erasing ? current.without(cells) : current.with(cells));
+        this.modified.set(true);
     }
 
     private void publish() {

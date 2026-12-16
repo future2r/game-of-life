@@ -1,0 +1,146 @@
+package name.ulbricht.gameoflife.pattern;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import name.ulbricht.gameoflife.model.Cell;
+import name.ulbricht.gameoflife.model.Generation;
+import name.ulbricht.gameoflife.model.Rule;
+import name.ulbricht.gameoflife.pattern.RleException.Problem;
+
+/// Reads patterns in the RLE format (run length encoded), the common exchange format for such patterns.
+///
+/// Comment lines start with `#`. A header names the size and the rule. The cells follow as runs of dead (`b`)
+/// and living (`o`) cells and ends of rows (`$`), each with an optional count in front, up to an exclamation
+/// mark. The header may be missing; the rule is then Conway's. The size in the header is not evaluated.
+public final class RleReader {
+
+    /// The number of living cells a pattern may have at most. It protects against damaged files.
+    static final int MAX_POPULATION = 1_000_000;
+
+    private static final int MAX_EXTENT = 100_000_000;
+
+    private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile(
+            "x\\s*=\\s*\\d+\\s*,\\s*y\\s*=\\s*\\d+\\s*(?:,\\s*rule\\s*=\\s*(\\S+)\\s*)?",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /// The older notation without letters, survival first.
+    private static final java.util.regex.Pattern SURVIVAL_FIRST = java.util.regex.Pattern.compile(
+            "([0-8]*)/([0-8]*)");
+
+    private static final String NAME_PREFIX = "#N";
+
+    private final List<String> lines;
+    private final List<String> comments = new ArrayList<>();
+    private final List<Cell> cells = new ArrayList<>();
+    private String name = "";
+    private Rule rule = Rule.CONWAY;
+    private int x;
+    private int y;
+    private int count;
+
+    private RleReader(final String text) {
+        this.lines = text.lines().toList();
+    }
+
+    /// Reads a pattern.
+    ///
+    /// @param text the content of an RLE file
+    /// @return the pattern; its upper left corner is the cell (0, 0)
+    /// @throws RleException if the text is not in the RLE format
+    public static Pattern read(final String text) throws RleException {
+        return new RleReader(text).read();
+    }
+
+    private Pattern read() throws RleException {
+        var cellsBegun = false;
+        for (var index = 0; index < this.lines.size(); index++) {
+            final var line = this.lines.get(index).strip();
+            final var number = index + 1;
+            if (line.startsWith("#")) {
+                readComment(line);
+            } else if (!cellsBegun && line.regionMatches(true, 0, "x", 0, 1)) {
+                readHeader(line, number);
+                cellsBegun = true;
+            } else if (!line.isEmpty()) {
+                cellsBegun = true;
+                if (readCells(line, number)) {
+                    return new Pattern(this.name, this.comments, this.rule, Generation.of(this.cells));
+                }
+            }
+        }
+        throw new RleException(Problem.MISSING_END, Math.max(1, this.lines.size()));
+    }
+
+    private void readComment(final String line) {
+        if (line.startsWith(NAME_PREFIX)) {
+            this.name = line.substring(NAME_PREFIX.length()).strip();
+        } else if (line.matches("#[COc] .*")) {
+            this.comments.add(line);
+        }
+        // other lines hold positions, which are not kept
+    }
+
+    private void readHeader(final String line, final int number) throws RleException {
+        final var matcher = HEADER.matcher(line);
+        if (!matcher.matches()) {
+            throw new RleException(Problem.INVALID_HEADER, number);
+        }
+        if (matcher.group(1) != null) {
+            this.rule = readRule(matcher.group(1), number);
+        }
+    }
+
+    private static Rule readRule(final String notation, final int number) throws RleException {
+        final var matcher = SURVIVAL_FIRST.matcher(notation);
+        try {
+            return Rule.parse(matcher.matches() ? "B" + matcher.group(2) + "/S" + matcher.group(1) : notation);
+        } catch (IllegalArgumentException _) {
+            throw new RleException(Problem.UNSUPPORTED_RULE, number);
+        }
+    }
+
+    /// Reads a line of cells.
+    ///
+    /// @return `true` if the line contains the end of the pattern
+    private boolean readCells(final String line, final int number) throws RleException {
+        for (final var character : line.toCharArray()) {
+            if (character == '!') {
+                return true;
+            }
+            if (character >= '0' && character <= '9') {
+                this.count = this.count * 10 + character - '0';
+                requireSize(this.count <= MAX_EXTENT, number);
+            } else if (!Character.isWhitespace(character)) {
+                readRun(character, Math.max(1, this.count), number);
+                this.count = 0;
+            }
+        }
+        return false;
+    }
+
+    private void readRun(final char tag, final int length, final int number) throws RleException {
+        switch (tag) {
+            case 'b' -> this.x += length;
+            case 'o' -> {
+                requireSize(length <= MAX_POPULATION - this.cells.size(), number);
+                for (var index = 0; index < length; index++) {
+                    this.cells.add(new Cell(this.x + index, this.y));
+                }
+                this.x += length;
+            }
+            case '$' -> {
+                this.x = 0;
+                this.y += length;
+            }
+            default -> throw new RleException(Problem.INVALID_CHARACTER, number);
+        }
+        requireSize(this.x <= MAX_EXTENT && this.y <= MAX_EXTENT, number);
+    }
+
+    private static void requireSize(final boolean allowed, final int number) throws RleException {
+        if (!allowed) {
+            throw new RleException(Problem.TOO_LARGE, number);
+        }
+    }
+}

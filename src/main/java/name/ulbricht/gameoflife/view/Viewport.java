@@ -109,6 +109,15 @@ public record Viewport(double centerX, double centerY, double cellSize, double w
                 fittingSize, this.width, this.height);
     }
 
+    /// Returns the cells that are at least partly visible.
+    ///
+    /// @return the area from the upper left to the lower right corner of the view
+    public Bounds visibleCells() {
+        final var first = toCell(0, 0);
+        final var last = toCell(this.width, this.height);
+        return new Bounds(first.x(), first.y(), last.x(), last.y());
+    }
+
     private double toWorldX(final double screenX) {
         return this.centerX + (screenX - this.width / 2) / this.cellSize;
     }
