@@ -321,6 +321,10 @@
                     <doclint>all</doclint>
                     <failOnWarnings>true</failOnWarnings>
                     <quiet>true</quiet>
+                    <!-- also packages the module does not export -->
+                    <additionalOptions>
+                        <additionalOption>--show-packages=all</additionalOption>
+                    </additionalOptions>
                 </configuration>
                 <executions>
                     <execution>
