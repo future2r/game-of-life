@@ -578,18 +578,22 @@ class MainViewTest {
                 .filter(i -> reader.getArgb(i % (int) image.getWidth(), i / (int) image.getWidth()) == color).count();
     }
 
-    /// Renders the window as PNG files to look at it, light in English and dark in German:
-    /// `mvnw test -Dtest=MainViewTest -Dscreenshot=target/screenshot.png`.
+    /// Renders the light window in English, also for the picture in `README.md`:
+    /// `mvnw test -Dtest=MainViewTest -Dscreenshot=docs/screenshot.png`.
     @Test
     @EnabledIfSystemProperty(named = "screenshot", matches = ".+")
-    void renderScreenshots() throws Exception {
-        final var file = Path.of(System.getProperty("screenshot")).toAbsolutePath();
-        Files.createDirectories(file.getParent());
-        write(renderWindow(Appearance.LIGHT, "Pulsar"), file);
+    void renderScreenshot() throws Exception {
+        write(renderWindow(Appearance.LIGHT, "Pulsar"), Path.of(System.getProperty("screenshot")));
+    }
+
+    /// Renders the dark window in German:
+    /// `mvnw test -Dtest=MainViewTest -Dscreenshot.dark=target/screenshot-dark.png`.
+    @Test
+    @EnabledIfSystemProperty(named = "screenshot.dark", matches = ".+")
+    void renderDarkScreenshot() throws Exception {
         Locale.setDefault(Locale.GERMANY);
         try {
-            write(renderWindow(Appearance.DARK, "Kröte"),
-                    file.resolveSibling(file.getFileName().toString().replace(".png", "-dark.png")));
+            write(renderWindow(Appearance.DARK, "Kröte"), Path.of(System.getProperty("screenshot.dark")));
         } finally {
             Locale.setDefault(Locale.US);
         }
@@ -624,6 +628,7 @@ class MainViewTest {
     }
 
     private static void write(final WritableImage image, final Path file) throws Exception {
+        Files.createDirectories(file.toAbsolutePath().getParent());
         final var width = (int) image.getWidth();
         final var height = (int) image.getHeight();
         final var buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
