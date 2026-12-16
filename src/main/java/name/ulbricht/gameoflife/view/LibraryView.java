@@ -4,13 +4,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
+import javafx.fxml.FXML;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import name.ulbricht.gameoflife.Messages;
@@ -20,8 +21,11 @@ import name.ulbricht.gameoflife.pattern.PatternLibrary;
 /// Shows the built-in patterns by category, with a search field. A click on a pattern chooses it.
 public final class LibraryView extends VBox {
 
-    private final TextField searchField = new TextField();
-    private final TreeView<Entry> tree = new TreeView<>(new TreeItem<>());
+    @FXML
+    private TextField searchField;
+    @FXML
+    private TreeView<Entry> tree;
+
     private final List<Group> groups = List.of(PatternLibrary.Category.values()).stream().map(Group::of).toList();
 
     private Consumer<Pattern> onPatternChosen = _ -> { };
@@ -47,20 +51,20 @@ public final class LibraryView extends VBox {
 
     /// Creates the view with all patterns.
     public LibraryView() {
-        getStyleClass().add("library-view");
-        this.searchField.setPromptText(Messages.format("library.search"));
-        this.searchField.setAccessibleText(Messages.format("library.search"));
-        this.searchField.textProperty().subscribe(this::showMatches);
+        Fxml.loadInto(this);
+    }
 
-        this.tree.setShowRoot(false);
+    @FXML
+    private void initialize() {
         this.tree.setCellFactory(_ -> new EntryCell());
-        this.tree.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) {
-                choose(this.tree.getSelectionModel().getSelectedItem());
-            }
-        });
-        VBox.setVgrow(this.tree, Priority.ALWAYS);
-        getChildren().addAll(this.searchField, this.tree);
+        this.searchField.textProperty().subscribe(this::showMatches);
+    }
+
+    @FXML
+    private void handleKeyPressed(final KeyEvent event) {
+        if (event.getCode() == KeyCode.ENTER) {
+            choose(this.tree.getSelectionModel().getSelectedItem());
+        }
     }
 
     /// Sets what happens when a pattern is chosen.

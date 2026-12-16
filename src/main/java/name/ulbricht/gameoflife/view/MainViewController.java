@@ -20,7 +20,6 @@ import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -264,11 +263,8 @@ public final class MainViewController {
     private void initializeAppearance() {
         final var items = Map.of(Appearance.SYSTEM, this.systemMenuItem, Appearance.LIGHT, this.lightMenuItem,
                 Appearance.DARK, this.darkMenuItem);
-        final var group = new ToggleGroup();
-        items.forEach((appearance, item) -> {
-            item.setToggleGroup(group);
-            item.setOnAction(_ -> this.viewModel.appearanceProperty().set(appearance));
-        });
+        items.forEach((appearance, item) ->
+                item.setOnAction(_ -> this.viewModel.appearanceProperty().set(appearance)));
         this.viewModel.appearanceProperty().subscribe(appearance -> {
             items.get(appearance).setSelected(true);
             showAppearance();

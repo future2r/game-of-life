@@ -37,6 +37,8 @@ Features and usage: `README.md`.
 - MVVM: `MainViewModel` holds all state and commands, including files and the clipboard, and needs no running JavaFX.
   It uses the interfaces `Dialogs` and `TextClipboard`, which tests replace. `MainViewController` only binds and
   forwards.
+- Build the UI in FXML where possible. A control with its own FXML file loads it with `Fxml.loadInto`; only what is
+  drawn or computed (`WorldView`, `HistoryView`, `PatternThumbnail`) and plain alerts are built in Java.
 - `WorldView` redraws only during a layout, so request one after a change.
 - Patterns bring their own rule, but only a rule the user chooses is stored.
 - Colors are defined only in `MainView.css`, for light and, in the media query, for dark.

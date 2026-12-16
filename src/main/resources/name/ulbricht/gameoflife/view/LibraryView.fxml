@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.TreeItem?>
+<?import javafx.scene.control.TreeView?>
+<?import javafx.scene.layout.VBox?>
+
+<fx:root type="javafx.scene.layout.VBox" xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
+    styleClass="library-view">
+
+    <TextField fx:id="searchField" promptText="%library.search" accessibleText="%library.search" />
+    <TreeView fx:id="tree" showRoot="false" onKeyPressed="#handleKeyPressed" VBox.vgrow="ALWAYS">
+        <root><TreeItem /></root>
+    </TreeView>
+
+</fx:root>

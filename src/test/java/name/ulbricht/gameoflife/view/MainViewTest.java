@@ -361,9 +361,18 @@ class MainViewTest {
     void worldGetsTheFocusOfAHiddenLibrary() throws Exception {
         onFxThread(() -> {
             final var window = new Window();
-            window.library().getSearchField().requestFocus();
-            window.<CheckMenuItem>control("libraryMenuItem").setSelected(false);
-            assertEquals(window.worldView, window.scene.getFocusOwner());
+            // a control is focused only in a window that is shown; here it is a headless one
+            final var stage = new Stage();
+            stage.setScene(window.scene);
+            stage.show();
+            try {
+                window.library().getSearchField().requestFocus();
+                assertTrue(window.library().isFocusWithin());
+                window.<CheckMenuItem>control("libraryMenuItem").setSelected(false);
+                assertEquals(window.worldView, window.scene.getFocusOwner());
+            } finally {
+                stage.close();
+            }
             return null;
         });
     }
@@ -733,6 +742,23 @@ class MainViewTest {
             } finally {
                 stage.close();
             }
+            return null;
+        });
+    }
+
+    @Test
+    void densityPaneShowsTheValueOfItsSlider() throws Exception {
+        onFxThread(() -> {
+            final var pane = new DensityPane(40);
+            final var slider = (Slider) pane.getContent().lookup("#slider");
+            final var label = (Label) pane.getContent().lookup("#valueLabel");
+            assertEquals("40 %", label.getText());
+
+            slider.setValue(62.7);
+            assertEquals("62 %", label.getText());
+            assertEquals(62, pane.getPercent());
+            slider.setValue(100);
+            assertEquals(95, pane.getPercent());
             return null;
         });
     }

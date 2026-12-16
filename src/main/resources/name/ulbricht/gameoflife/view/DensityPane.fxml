@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.ButtonType?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Slider?>
+<?import javafx.scene.layout.HBox?>
+
+<fx:root type="javafx.scene.control.DialogPane" xmlns="http://javafx.com/javafx/27"
+    xmlns:fx="http://javafx.com/fxml/1">
+
+    <content>
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label text="%random.density" />
+            <Slider fx:id="slider" min="5" max="95" />
+            <Label fx:id="valueLabel" minWidth="40" />
+        </HBox>
+    </content>
+
+    <buttonTypes>
+        <ButtonType fx:id="fillButton" text="%random.fill" buttonData="OK_DONE" />
+        <ButtonType fx:constant="CANCEL" />
+    </buttonTypes>
+
+</fx:root>

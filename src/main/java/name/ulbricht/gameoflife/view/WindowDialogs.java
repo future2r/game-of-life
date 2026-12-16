@@ -5,15 +5,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.OptionalInt;
 
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
-import javafx.scene.control.Label;
-import javafx.scene.control.Slider;
-import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import javafx.stage.FileChooser.ExtensionFilter;
 
@@ -21,8 +17,6 @@ import name.ulbricht.gameoflife.Messages;
 
 /// Shows the dialogs in modal windows.
 final class WindowDialogs implements Dialogs {
-
-    private static final double SPACING = 10;
 
     private final Node owner;
 
@@ -68,21 +62,13 @@ final class WindowDialogs implements Dialogs {
 
     @Override
     public OptionalInt askForDensity(final int percent) {
-        final var slider = new Slider(5, 95, percent);
-        final var value = new Label();
-        value.setMinWidth(40);
-        slider.valueProperty().subscribe(number -> value.setText(Messages.format("random.value", number.intValue())));
-        final var content = new HBox(SPACING, new Label(Messages.format("random.density")), slider, value);
-        content.setAlignment(Pos.CENTER_LEFT);
-
-        final var fill = new ButtonType(Messages.format("random.fill"), ButtonData.OK_DONE);
+        final var pane = new DensityPane(percent);
         final var dialog = new Dialog<ButtonType>();
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().addAll(fill, ButtonType.CANCEL);
+        dialog.setDialogPane(pane);
         prepare(dialog);
         dialog.setTitle(Messages.format("random.title"));
-        return dialog.showAndWait().filter(answer -> answer == fill).isPresent()
-                ? OptionalInt.of((int) slider.getValue())
+        return dialog.showAndWait().filter(answer -> answer == pane.getFillButton()).isPresent()
+                ? OptionalInt.of(pane.getPercent())
                 : OptionalInt.empty();
     }
 

@@ -13,6 +13,7 @@
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
@@ -29,6 +30,7 @@
 
     <fx:define>
         <MainViewModel fx:id="viewModel" />
+        <ToggleGroup fx:id="appearanceGroup" />
     </fx:define>
 
     <top>
@@ -55,9 +57,12 @@
                     <MenuItem text="%menu.view.fit" accelerator="F" onAction="#handleFit" />
                     <SeparatorMenuItem />
                     <Menu text="%menu.view.appearance">
-                        <RadioMenuItem fx:id="systemMenuItem" text="%menu.view.appearance.system" />
-                        <RadioMenuItem fx:id="lightMenuItem" text="%menu.view.appearance.light" />
-                        <RadioMenuItem fx:id="darkMenuItem" text="%menu.view.appearance.dark" />
+                        <RadioMenuItem fx:id="systemMenuItem" text="%menu.view.appearance.system"
+                            toggleGroup="$appearanceGroup" />
+                        <RadioMenuItem fx:id="lightMenuItem" text="%menu.view.appearance.light"
+                            toggleGroup="$appearanceGroup" />
+                        <RadioMenuItem fx:id="darkMenuItem" text="%menu.view.appearance.dark"
+                            toggleGroup="$appearanceGroup" />
                     </Menu>
                 </Menu>
                 <Menu text="%menu.simulation">
