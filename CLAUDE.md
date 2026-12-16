@@ -45,8 +45,10 @@ Features and current state: `README.md`.
 - Package `settings` (stored settings) does not know JavaFX. Patterns bring their own rule, but only a rule the user
   chooses is stored.
 - Colors are defined once in `MainView.css`, for light and, in the media query, for dark.
-- Dialogs go through the interface `Dialogs`, so that tests can answer them.
-- Package `view`: `MainViewModel` holds state and commands and needs no running JavaFX; `WorldView` draws on one
+- MVVM: `MainViewModel` holds all state and commands, including files and the clipboard, and needs no running JavaFX.
+  It reaches the user and the clipboard through the interfaces `Dialogs` and `TextClipboard`, so that tests can replace
+  them. `MainViewController` only binds and forwards.
+- Package `view`: `WorldView` draws on one
   canvas and takes its colors from `MainView.css`. The world is only redrawn during a layout, so request one
   after a change.
 - Tests need no display: JavaFX runs on its headless platform (`test.jvm.options`). Keep it that way.

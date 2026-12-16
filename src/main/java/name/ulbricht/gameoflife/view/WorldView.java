@@ -154,7 +154,7 @@ public final class WorldView extends Region {
     }
 
     private void updatePointer(final MouseEvent event) {
-        this.viewModel.pointerProperty().set(toCell(event));
+        this.viewModel.pointerProperty().set(new Point2D(event.getX(), event.getY()));
     }
 
     private void showPointer() {

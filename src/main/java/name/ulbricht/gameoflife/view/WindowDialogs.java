@@ -44,6 +44,15 @@ final class WindowDialogs implements Dialogs {
     }
 
     @Override
+    public boolean confirmOverwrite(final Path file) {
+        final var overwrite = new ButtonType(Messages.format("overwrite.confirm"), ButtonData.YES);
+        final var alert = new Alert(Alert.AlertType.CONFIRMATION,
+                Messages.format("overwrite.question", file.getFileName()), overwrite, ButtonType.CANCEL);
+        prepare(alert);
+        return alert.showAndWait().filter(answer -> answer == overwrite).isPresent();
+    }
+
+    @Override
     public UnsavedChoice askAboutUnsavedChanges() {
         final var save = new ButtonType(Messages.format("unsaved.save"), ButtonData.YES);
         final var discard = new ButtonType(Messages.format("unsaved.discard"), ButtonData.NO);

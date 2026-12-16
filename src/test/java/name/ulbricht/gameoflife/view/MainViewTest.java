@@ -225,6 +225,34 @@ class MainViewTest {
     }
 
     @Test
+    void clipboardKeysInTheRuleFieldDoNotReachTheMenu() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            final var stage = new Stage();
+            stage.setScene(window.scene);
+            stage.show();
+            try {
+                final var field = window.ruleField();
+                final var content = new ClipboardContent();
+                content.putString("B36/S23");
+                Clipboard.getSystemClipboard().setContent(content);
+                field.requestFocus();
+                field.getEditor().selectAll();
+                window.typeShortcut(KeyCode.V);
+                assertEquals("B36/S23", field.getEditor().getText());
+                assertEquals("", window.dialogs.getError());
+
+                field.getEditor().selectAll();
+                window.typeShortcut(KeyCode.C);
+                assertEquals("B36/S23", Clipboard.getSystemClipboard().getString());
+            } finally {
+                stage.close();
+            }
+            return null;
+        });
+    }
+
+    @Test
     void libraryPatternFollowsThePointerUntilItIsPlaced() throws Exception {
         onFxThread(() -> {
             final var window = new Window();
@@ -317,14 +345,14 @@ class MainViewTest {
             window.release(MouseButton.PRIMARY, new Cell(2, 0));
             assertEquals("*Game of Life", window.title());
 
-            window.dialogs.file = folder.resolve("test");
+            window.dialogs.setFile(folder.resolve("test"));
             window.<Button>control("saveButton").fire();
             final var file = folder.resolve("test.rle");
             assertEquals("x = 3, y = 1, rule = B36/S23\n3o!\n", Files.readString(file));
             assertEquals("test.rle – Game of Life", window.title());
 
             final var other = new Window();
-            other.dialogs.file = file;
+            other.dialogs.setFile(file);
             other.<Button>control("openButton").fire();
             assertEquals(3, other.generation().population());
             assertEquals(Rule.parse("B36/S23"), other.ruleField().getValue());
@@ -339,14 +367,14 @@ class MainViewTest {
         onFxThread(() -> {
             final var window = new Window();
             window.viewModel.edit(Worlds.GLIDER);
-            window.dialogs.file = damaged;
+            window.dialogs.setFile(damaged);
             window.<Button>control("openButton").fire();
-            assertTrue(window.dialogs.error.contains("damaged.rle"));
-            assertTrue(window.dialogs.error.contains("Line 2"));
+            assertTrue(window.dialogs.getError().contains("damaged.rle"));
+            assertTrue(window.dialogs.getError().contains("Line 2"));
 
-            window.dialogs.file = folder.resolve("missing.rle");
+            window.dialogs.setFile(folder.resolve("missing.rle"));
             window.<Button>control("openButton").fire();
-            assertTrue(window.dialogs.error.contains("missing.rle"));
+            assertTrue(window.dialogs.getError().contains("missing.rle"));
             assertEquals(Worlds.GLIDER, window.generation());
             return null;
         });
@@ -358,27 +386,27 @@ class MainViewTest {
             final var window = new Window();
             final var newButton = window.<Button>control("newButton");
             window.viewModel.edit(Worlds.GLIDER);
-            assertTrue(window.controller.confirmUnsavedChanges());
+            assertTrue(window.viewModel.confirmUnsavedChanges());
             window.press(MouseButton.PRIMARY, new Cell(20, 20));
             window.release(MouseButton.PRIMARY, new Cell(20, 20));
 
-            window.dialogs.choice = Dialogs.UnsavedChoice.CANCEL;
+            window.dialogs.setChoice(Dialogs.UnsavedChoice.CANCEL);
             newButton.fire();
             assertEquals(6, window.generation().population());
 
             // saving is canceled in the file dialog
-            window.dialogs.choice = Dialogs.UnsavedChoice.SAVE;
+            window.dialogs.setChoice(Dialogs.UnsavedChoice.SAVE);
             newButton.fire();
             assertEquals(6, window.generation().population());
 
-            window.dialogs.file = folder.resolve("saved.rle");
+            window.dialogs.setFile(folder.resolve("saved.rle"));
             newButton.fire();
             assertEquals(Generation.EMPTY, window.generation());
             assertTrue(Files.exists(folder.resolve("saved.rle")));
 
             window.press(MouseButton.PRIMARY, new Cell(0, 0));
             window.release(MouseButton.PRIMARY, new Cell(0, 0));
-            window.dialogs.choice = Dialogs.UnsavedChoice.DISCARD;
+            window.dialogs.setChoice(Dialogs.UnsavedChoice.DISCARD);
             newButton.fire();
             assertEquals(Generation.EMPTY, window.generation());
             return null;
@@ -399,7 +427,7 @@ class MainViewTest {
             content.putString("no pattern");
             Clipboard.getSystemClipboard().setContent(content);
             window.fireMenuItem("Paste pattern");
-            assertTrue(window.dialogs.error.contains("Line 1"));
+            assertTrue(window.dialogs.getError().contains("Line 1"));
             assertNull(window.viewModel.placingProperty().get());
             return null;
         });
@@ -411,7 +439,7 @@ class MainViewTest {
             final var window = new Window();
             window.fireMenuItem("Random fill…");
             assertEquals(Generation.EMPTY, window.generation());
-            window.dialogs.density = OptionalInt.of(50);
+            window.dialogs.setDensity(OptionalInt.of(50));
             window.fireMenuItem("Random fill…");
             final var visible = window.viewModel.getViewport().visibleCells();
             assertEquals(0.5, (double) window.generation().population() / visible.width() / visible.height(), 0.05);
@@ -423,7 +451,7 @@ class MainViewTest {
     void startsWithTheGosperGliderGun() throws Exception {
         onFxThread(() -> {
             final var window = new Window();
-            window.controller.showInitialPattern();
+            window.viewModel.showInitialPattern();
             assertEquals(36, window.generation().population());
             assertFalse(window.viewModel.isRunning());
             assertEquals("Game of Life", window.title());
@@ -511,7 +539,7 @@ class MainViewTest {
         onFxThread(() -> {
             final var window = new Window();
             window.viewModel.changeRule(Rule.parse("B36/S23"));
-            window.controller.showInitialPattern();
+            window.viewModel.showInitialPattern();
             assertEquals(Rule.CONWAY, window.ruleField().getValue());
 
             window.<Button>control("newButton").fire();
@@ -603,7 +631,7 @@ class MainViewTest {
         return onFxThread(() -> {
             final var window = new Window();
             window.viewModel.appearanceProperty().set(appearance);
-            window.controller.showInitialPattern();
+            window.viewModel.showInitialPattern();
             for (var step = 0; step < 150; step++) {
                 window.viewModel.step();
             }
@@ -647,7 +675,6 @@ class MainViewTest {
         private final Scene scene;
         private final WorldView worldView;
         private final FXMLLoader loader;
-        private final MainViewController controller;
         private final FixedDialogs dialogs = new FixedDialogs();
 
         Window() throws Exception {
@@ -655,8 +682,7 @@ class MainViewTest {
             final Parent root = this.loader.getRoot();
             this.scene = new Scene(root, WIDTH, HEIGHT);
             this.viewModel = control("viewModel");
-            this.controller = this.loader.getController();
-            this.controller.setDialogs(this.dialogs);
+            this.viewModel.connect(this.dialogs, TextClipboard.ofSystem());
             this.worldView = control("worldView");
             layout();
         }
@@ -688,7 +714,7 @@ class MainViewTest {
         }
 
         String title() {
-            return this.controller.titleProperty().getValue();
+            return this.viewModel.titleProperty().get();
         }
 
         void chooseFromLibrary(final String name) {
@@ -737,6 +763,11 @@ class MainViewTest {
                     button == MouseButton.PRIMARY, false, button == MouseButton.SECONDARY, false, false, false, null));
         }
 
+        void typeShortcut(final KeyCode code) {
+            this.scene.getFocusOwner().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, true, false,
+                    false));
+        }
+
         void type(final KeyCode key) {
             for (final var type : List.of(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
                 this.scene.getFocusOwner().fireEvent(new KeyEvent(type, "", "", key, false, false, false, false));
@@ -761,40 +792,6 @@ class MainViewTest {
             final var viewport = this.viewModel.getViewport();
             final var center = viewport.cellSize() / 2;
             fire(type, button, viewport.toScreenX(cell.x()) + center, viewport.toScreenY(cell.y()) + center);
-        }
-    }
-
-    /// Answers the dialogs with fixed values.
-    private static final class FixedDialogs implements Dialogs {
-
-        private Path file;
-        private UnsavedChoice choice = UnsavedChoice.CANCEL;
-        private OptionalInt density = OptionalInt.empty();
-        private String error = "";
-
-        @Override
-        public Path chooseFileToOpen(final Path folder) {
-            return this.file;
-        }
-
-        @Override
-        public Path chooseFileToSave(final Path folder) {
-            return this.file;
-        }
-
-        @Override
-        public UnsavedChoice askAboutUnsavedChanges() {
-            return this.choice;
-        }
-
-        @Override
-        public OptionalInt askForDensity(final int percent) {
-            return this.density;
-        }
-
-        @Override
-        public void showError(final String message) {
-            this.error = message;
         }
     }
 }

@@ -1,5 +1,6 @@
 package name.ulbricht.gameoflife.pattern;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Random;
 
@@ -37,6 +38,21 @@ class RleTest {
 
         assertEquals(new Pattern("Glider", List.of("#O Richard K. Guy", "#C The smallest spaceship"), HIGH_LIFE,
                 Worlds.GLIDER), pattern);
+    }
+
+    @Test
+    void byteOrderMarkIsIgnored() throws RleException {
+        final var pattern = RleReader.read("\uFEFF#N Glider\nbo$2bo$3o!".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals("Glider", pattern.name());
+        assertEquals(Worlds.GLIDER, pattern.cells());
+    }
+
+    @Test
+    void keepsEveryCommentButNoPositions() throws RleException {
+        final var pattern = RleReader.read("#C\n#Chttps://example.org\n#CXRLE Pos=0,-5 Gen=7\n#P 1 2\no!");
+
+        assertEquals(List.of("#C", "#Chttps://example.org"), pattern.comments());
     }
 
     @Test

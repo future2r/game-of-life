@@ -1,5 +1,8 @@
 package name.ulbricht.gameoflife.pattern;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +33,11 @@ public final class RleReader {
 
     private static final String NAME_PREFIX = "#N";
 
+    /// A comment, but not the extended header of some programs, which looks like one and holds a position.
+    private static final java.util.regex.Pattern COMMENT = java.util.regex.Pattern.compile("#[COc](?!XRLE).*");
+
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
+
     private final List<String> lines;
     private final List<String> comments = new ArrayList<>();
     private final List<Cell> cells = new ArrayList<>();
@@ -40,7 +48,7 @@ public final class RleReader {
     private int count;
 
     private RleReader(final String text) {
-        this.lines = text.lines().toList();
+        this.lines = (text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text).lines().toList();
     }
 
     /// Reads a pattern.
@@ -50,6 +58,24 @@ public final class RleReader {
     /// @throws RleException if the text is not in the RLE format
     public static Pattern read(final String text) throws RleException {
         return new RleReader(text).read();
+    }
+
+    /// Reads a pattern from the content of a file. It is UTF-8 or, as in many older files, ISO-8859-1.
+    ///
+    /// @param content the content of an RLE file
+    /// @return the pattern; its upper left corner is the cell (0, 0)
+    /// @throws RleException if the content is not in the RLE format
+    public static Pattern read(final byte[] content) throws RleException {
+        return read(decode(content));
+    }
+
+    private static String decode(final byte[] content) {
+        try {
+            // unlike the constructor of String, a new decoder reports what is not UTF-8
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString();
+        } catch (CharacterCodingException _) {
+            return new String(content, StandardCharsets.ISO_8859_1);
+        }
     }
 
     private Pattern read() throws RleException {
@@ -75,7 +101,7 @@ public final class RleReader {
     private void readComment(final String line) {
         if (line.startsWith(NAME_PREFIX)) {
             this.name = line.substring(NAME_PREFIX.length()).strip();
-        } else if (line.matches("#[COc] .*")) {
+        } else if (COMMENT.matcher(line).matches()) {
             this.comments.add(line);
         }
         // other lines hold positions, which are not kept

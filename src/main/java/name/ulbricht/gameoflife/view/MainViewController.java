@@ -1,21 +1,13 @@
 package name.ulbricht.gameoflife.view;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Random;
 import java.util.Set;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.ColorScheme;
 import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
-import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -29,8 +21,6 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
@@ -38,10 +28,6 @@ import javafx.scene.layout.BorderPane;
 
 import name.ulbricht.gameoflife.Messages;
 import name.ulbricht.gameoflife.model.Rule;
-import name.ulbricht.gameoflife.pattern.PatternLibrary;
-import name.ulbricht.gameoflife.pattern.RleException;
-import name.ulbricht.gameoflife.pattern.RleReader;
-import name.ulbricht.gameoflife.pattern.RleWriter;
 import name.ulbricht.gameoflife.settings.Appearance;
 import name.ulbricht.gameoflife.settings.Settings;
 import name.ulbricht.gameoflife.settings.WindowState;
@@ -51,8 +37,6 @@ public final class MainViewController {
 
     private static final PseudoClass RUNNING = PseudoClass.getPseudoClass("running");
     private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
-    private static final String FILE_EXTENSION = ".rle";
-    private static final int DEFAULT_DENSITY = 30;
 
     /// The keys of the menu that a text field needs for itself.
     private static final Set<KeyCode> TEXT_KEYS =
@@ -137,9 +121,6 @@ public final class MainViewController {
         }
     };
 
-    private Dialogs dialogs;
-    private Path folder;
-    private int density = DEFAULT_DENSITY;
     private CollapsibleArea libraryArea;
     private CollapsibleArea historyArea;
 
@@ -154,7 +135,7 @@ public final class MainViewController {
         this.gridMenuItem.selectedProperty().bindBidirectional(this.viewModel.gridVisibleProperty());
         this.viewModel.runningProperty().subscribe(this::showRunning);
         this.viewModel.snapshotProperty().subscribe(this::showStatistics);
-        this.dialogs = new WindowDialogs(this.worldView);
+        this.viewModel.connect(new WindowDialogs(this.worldView), TextClipboard.ofSystem());
         initializeLibrary();
         initializeHistory();
         initializeAppearance();
@@ -222,34 +203,13 @@ public final class MainViewController {
                 .orElseGet(() -> Messages.format("status.extent", 0, 0)));
     }
 
-    /// The title of the window: the name of the file and a mark for unsaved changes.
-    ///
-    /// @return the observable title
-    public ObservableValue<String> titleProperty() {
-        final var file = this.viewModel.fileProperty();
-        final var modified = this.viewModel.modifiedProperty();
-        return Bindings.createStringBinding(() -> (modified.get() ? "*" : "") + (file.get() == null
-                ? Messages.format("application.title")
-                : Messages.format("application.titleWithFile", file.get().getFileName())), file, modified);
-    }
-
-    /// Shows the pattern the application starts with. The view must have its size already.
-    public void showInitialPattern() {
-        this.viewModel.open(PatternLibrary.load(PatternLibrary.INITIAL_PATTERN), null);
-    }
-
     /// Takes over stored settings. The view must have its size already.
     ///
     /// @param settings the settings; the position of the window is not evaluated
     public void applySettings(final Settings settings) {
         this.libraryArea.setState(settings.library());
         this.historyArea.setState(settings.history());
-        this.viewModel.appearanceProperty().set(settings.appearance());
-        this.viewModel.gridVisibleProperty().set(settings.gridVisible());
-        this.viewModel.speedProperty().set(
-                Math.clamp(settings.speed(), MainViewModel.MIN_SPEED, MainViewModel.MAX_SPEED));
-        this.viewModel.setPreferredRule(settings.rule());
-        this.folder = settings.folder().orElse(null);
+        this.viewModel.applySettings(settings);
     }
 
     /// Returns the current settings to store them.
@@ -257,29 +217,14 @@ public final class MainViewController {
     /// @param window position and size of the window
     /// @return the settings
     public Settings getSettings(final WindowState window) {
-        return new Settings(Optional.of(window), this.libraryArea.getState(), this.historyArea.getState(),
-                this.viewModel.appearanceProperty().get(), this.viewModel.gridVisibleProperty().get(),
-                this.viewModel.speedProperty().get(), this.viewModel.getPreferredRule(),
-                Optional.ofNullable(this.folder));
+        return this.viewModel.getSettings(window, this.libraryArea.getState(), this.historyArea.getState());
     }
 
-    /// Asks what to do with unsaved changes, if there are any, and saves them if the user wants it.
+    /// Returns the view model.
     ///
-    /// @return `true` if the world may be given up now
-    public boolean confirmUnsavedChanges() {
-        if (!this.viewModel.modifiedProperty().get()) {
-            return true;
-        }
-        return switch (this.dialogs.askAboutUnsavedChanges()) {
-            case SAVE -> save(this.viewModel.fileProperty().get());
-            case DISCARD -> true;
-            case CANCEL -> false;
-        };
-    }
-
-    /// Replaces the dialogs; for tests.
-    void setDialogs(final Dialogs dialogs) {
-        this.dialogs = dialogs;
+    /// @return the state and the commands of the window
+    public MainViewModel getViewModel() {
+        return this.viewModel;
     }
 
     private void initializeLibrary() {
@@ -384,117 +329,42 @@ public final class MainViewController {
 
     @FXML
     private void handleNew() {
-        if (confirmUnsavedChanges()) {
-            this.viewModel.clear();
-        }
+        this.viewModel.newWorld();
     }
 
     @FXML
     private void handleOpen() {
-        if (!confirmUnsavedChanges()) {
-            return;
-        }
-        final var file = this.dialogs.chooseFileToOpen(this.folder);
-        if (file == null) {
-            return;
-        }
-        this.folder = file.toAbsolutePath().getParent();
-        try {
-            // unlike readString, this accepts comments in another encoding
-            final var text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-            this.viewModel.open(RleReader.read(text), file);
-        } catch (final IOException e) {
-            this.dialogs.showError(Messages.format("file.openFailed", file.getFileName(), describe(e)));
-        } catch (final RleException e) {
-            this.dialogs.showError(Messages.format("file.invalid", file.getFileName(), describe(e)));
-        }
+        this.viewModel.openFile();
     }
 
     @FXML
     private void handleSave() {
-        save(this.viewModel.fileProperty().get());
+        this.viewModel.save();
     }
 
     @FXML
     private void handleSaveAs() {
-        save(null);
-    }
-
-    /// Saves the world.
-    ///
-    /// @param target the file, or `null` to ask for it
-    /// @return `true` if the world was saved
-    private boolean save(final Path target) {
-        // the simulation may go on while the dialog is open: save what was visible before
-        final var pattern = this.viewModel.toPattern();
-        final var file = target != null ? target : chooseTarget();
-        if (file == null) {
-            return false;
-        }
-        try {
-            Files.writeString(file, RleWriter.write(pattern));
-        } catch (final IOException e) {
-            this.dialogs.showError(Messages.format("file.saveFailed", file.getFileName(), describe(e)));
-            return false;
-        }
-        this.viewModel.markSaved(file);
-        return true;
-    }
-
-    private Path chooseTarget() {
-        final var chosen = this.dialogs.chooseFileToSave(this.folder);
-        if (chosen == null) {
-            return null;
-        }
-        this.folder = chosen.toAbsolutePath().getParent();
-        // not every system adds the extension; a file that would be overwritten without a question is left alone
-        final var extended = chosen.resolveSibling(chosen.getFileName() + FILE_EXTENSION);
-        return chosen.getFileName().toString().contains(".") || Files.exists(extended) ? chosen : extended;
+        this.viewModel.saveAs();
     }
 
     @FXML
     private void handleCopy() {
-        final var content = new ClipboardContent();
-        content.putString(RleWriter.write(this.viewModel.toPattern()));
-        Clipboard.getSystemClipboard().setContent(content);
+        this.viewModel.copy();
     }
 
     @FXML
     private void handlePaste() {
-        final var text = Clipboard.getSystemClipboard().getString();
-        if (text == null || text.isBlank()) {
-            this.dialogs.showError(Messages.format("clipboard.empty"));
-            return;
-        }
-        try {
-            this.viewModel.beginPlacing(RleReader.read(text));
-        } catch (final RleException e) {
-            this.dialogs.showError(Messages.format("clipboard.invalid", describe(e)));
-        }
+        this.viewModel.paste();
     }
 
     @FXML
     private void handleRandomFill() {
-        if (confirmUnsavedChanges()) {
-            this.dialogs.askForDensity(this.density).ifPresent(percent -> {
-                this.density = percent;
-                this.viewModel.fillRandomly(percent / 100.0, new Random());
-            });
-        }
-    }
-
-    private static String describe(final IOException exception) {
-        // the message is often just the file name
-        return exception.getClass().getSimpleName() + ", " + exception.getLocalizedMessage();
-    }
-
-    private static String describe(final RleException exception) {
-        return Messages.format("rle." + exception.getProblem().name(), exception.getLine());
+        this.viewModel.fillRandomly();
     }
 
     @FXML
     private void handleExit() {
-        if (confirmUnsavedChanges()) {
+        if (this.viewModel.confirmUnsavedChanges()) {
             Platform.exit();
         }
     }

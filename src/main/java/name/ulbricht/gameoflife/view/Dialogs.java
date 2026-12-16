@@ -21,6 +21,12 @@ interface Dialogs {
     /// @return the file, or `null` if the user canceled
     Path chooseFileToSave(Path folder);
 
+    /// Asks whether an existing file may be overwritten.
+    ///
+    /// @param file the file
+    /// @return `true` if it may
+    boolean confirmOverwrite(Path file);
+
     /// Asks what to do with unsaved changes.
     ///
     /// @return the choice

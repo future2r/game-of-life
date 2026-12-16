@@ -50,11 +50,11 @@ public final class GameOfLifeApp extends Application {
         primaryStage.setScene(new Scene(root,
                 Math.min(WINDOW_WIDTH, screen.getWidth() * 0.9), Math.min(WINDOW_HEIGHT, screen.getHeight() * 0.85)));
         AppIcons.apply(primaryStage);
-        primaryStage.titleProperty().bind(this.controller.titleProperty());
+        primaryStage.titleProperty().bind(this.controller.getViewModel().titleProperty());
         primaryStage.setMinWidth(MIN_WINDOW_WIDTH);
         primaryStage.setMinHeight(MIN_WINDOW_HEIGHT);
         primaryStage.setOnCloseRequest(event -> {
-            if (!this.controller.confirmUnsavedChanges()) {
+            if (!this.controller.getViewModel().confirmUnsavedChanges()) {
                 event.consume();
             }
         });
@@ -69,7 +69,7 @@ public final class GameOfLifeApp extends Application {
         root.layout();
         this.controller.applySettings(settings);
         root.layout();
-        this.controller.showInitialPattern();
+        this.controller.getViewModel().showInitialPattern();
     }
 
     @Override

@@ -1,12 +1,18 @@
 package name.ulbricht.gameoflife.view;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 
+import javafx.geometry.Point2D;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import name.ulbricht.gameoflife.model.Cell;
 import name.ulbricht.gameoflife.model.Generation;
@@ -22,11 +28,14 @@ class MainViewModelTest {
 
     private static final long SECOND = 1_000_000_000;
 
+    private final FixedDialogs dialogs = new FixedDialogs();
+    private final TextClipboard clipboard = createClipboard();
     private MainViewModel viewModel;
 
     @BeforeEach
     void createViewModel() {
         this.viewModel = new MainViewModel();
+        this.viewModel.connect(this.dialogs, this.clipboard);
         this.viewModel.resizeView(400, 300);
         this.viewModel.edit(Worlds.GLIDER);
     }
@@ -136,7 +145,8 @@ class MainViewModelTest {
         this.viewModel.beginPlacing(pattern);
         assertEquals(Optional.empty(), this.viewModel.getPreview());
 
-        this.viewModel.pointerProperty().set(new Cell(10, 20));
+        this.viewModel.pointerProperty().set(new Point2D(
+                this.viewModel.getViewport().toScreenX(10) + 1, this.viewModel.getViewport().toScreenY(20) + 1));
         final var expected = Worlds.translate(Worlds.BLINKER, 9, 20);
         assertEquals(Optional.of(expected), this.viewModel.getPreview());
         assertShows(Generation.EMPTY, 0);
@@ -171,7 +181,7 @@ class MainViewModelTest {
     }
 
     @Test
-    void onlyDrawingAndPlacingModify() {
+    void onlyDrawingAndPlacingModify(@TempDir final Path folder) {
         this.viewModel.step();
         this.viewModel.changeRule(Rule.parse("B36/S23"));
         this.viewModel.fillRandomly(0.3, new Random(1));
@@ -183,7 +193,8 @@ class MainViewModelTest {
         this.viewModel.step();
         assertTrue(this.viewModel.modifiedProperty().get());
 
-        this.viewModel.markSaved(Path.of("test.rle"));
+        this.dialogs.setFile(folder.resolve("test.rle"));
+        assertTrue(this.viewModel.save());
         assertFalse(this.viewModel.modifiedProperty().get());
     }
 
@@ -195,6 +206,131 @@ class MainViewModelTest {
         final var filled = this.viewModel.getSnapshot().generation().bounds().orElseThrow();
 
         assertEquals(visible, filled);
+    }
+
+    @Test
+    void savedLaterGenerationLeavesTheStartUnsaved(@TempDir final Path folder) {
+        this.dialogs.setFile(folder.resolve("later.rle"));
+        draw(new Cell(9, 9));
+        this.viewModel.step();
+        assertTrue(this.viewModel.save());
+        assertFalse(this.viewModel.modifiedProperty().get());
+
+        this.viewModel.reset();
+        assertTrue(this.viewModel.modifiedProperty().get());
+        assertTrue(this.viewModel.titleProperty().get().startsWith("*later.rle"));
+
+        assertTrue(this.viewModel.save());
+        this.viewModel.step();
+        this.viewModel.reset();
+        assertFalse(this.viewModel.modifiedProperty().get());
+    }
+
+    @Test
+    void ruleChangeMakesTheSavedGenerationTheStart(@TempDir final Path folder) {
+        this.dialogs.setFile(folder.resolve("later.rle"));
+        draw(new Cell(9, 9));
+        this.viewModel.step();
+        this.viewModel.save();
+        this.viewModel.changeRule(Rule.parse("B36/S23"));
+        this.viewModel.step();
+        this.viewModel.reset();
+
+        assertFalse(this.viewModel.modifiedProperty().get());
+    }
+
+    @Test
+    void dialogEndsTheStroke() {
+        this.viewModel.beginStroke(new Cell(9, 9));
+        this.viewModel.openFile();
+        this.viewModel.toggleRunning();
+        this.viewModel.handleFrame(SECOND);
+
+        assertEquals(1, this.viewModel.getSnapshot().number());
+    }
+
+    @Test
+    void newWorldEndsTheStroke() {
+        this.viewModel.beginStroke(new Cell(9, 9));
+        this.viewModel.clear();
+        this.viewModel.continueStroke(new Cell(12, 9));
+
+        assertShows(Generation.EMPTY, 0);
+        assertFalse(this.viewModel.modifiedProperty().get());
+    }
+
+    @Test
+    void savedFilesAlwaysHaveTheExtension(@TempDir final Path folder) throws IOException {
+        this.dialogs.setFile(folder.resolve("Gun v1.2"));
+        assertTrue(this.viewModel.saveAs());
+        assertEquals(folder.resolve("Gun v1.2.rle"), this.viewModel.fileProperty().get());
+        this.dialogs.setFile(folder.resolve("UPPER.RLE"));
+        assertTrue(this.viewModel.saveAs());
+        assertEquals(folder.resolve("UPPER.RLE"), this.viewModel.fileProperty().get());
+
+        final var existing = Files.writeString(folder.resolve("existing.rle"), "old");
+        this.dialogs.setFile(folder.resolve("existing"));
+        assertFalse(this.viewModel.saveAs());
+        assertEquals("old", Files.readString(existing));
+        this.dialogs.setOverwrite(true);
+        assertTrue(this.viewModel.saveAs());
+        assertTrue(Files.readString(existing).startsWith("x = 3"));
+    }
+
+    @Test
+    void savingKeepsUmlautsOfOlderFiles(@TempDir final Path folder) throws IOException {
+        final var file = folder.resolve("old.rle");
+        this.dialogs.setFile(file);
+        Files.write(file, "#O Jürgen\nx = 1, y = 1\no!\n".getBytes(StandardCharsets.ISO_8859_1));
+        this.viewModel.openFile();
+        this.viewModel.save();
+
+        assertTrue(Files.readString(file).startsWith("#O Jürgen\n"));
+    }
+
+    @Test
+    void copiedWorldCanBePasted() {
+        this.viewModel.copy();
+        this.viewModel.paste();
+        assertEquals(Worlds.GLIDER, this.viewModel.placingProperty().get().cells());
+
+        this.viewModel.cancelPlacing();
+        this.clipboard.setText(null);
+        this.viewModel.paste();
+        assertFalse(this.dialogs.getError().isEmpty());
+        assertEquals(null, this.viewModel.placingProperty().get());
+    }
+
+    @Test
+    void previewStaysUnderThePointerWhenTheViewChanges() {
+        this.viewModel.beginPlacing(new Pattern("", List.of(), Rule.CONWAY, Worlds.of("O")));
+        this.viewModel.pointerProperty().set(new Point2D(30, 40));
+        this.viewModel.fitView();
+
+        assertEquals(Optional.of(Generation.of(List.of(this.viewModel.getViewport().toCell(30, 40)))),
+                this.viewModel.getPreview());
+    }
+
+    private void draw(final Cell cell) {
+        this.viewModel.beginStroke(cell);
+        this.viewModel.endStroke();
+    }
+
+    private static TextClipboard createClipboard() {
+        return new TextClipboard() {
+
+            private String text;
+
+            @Override
+            public String getText() {
+                return this.text;
+            }
+
+            @Override
+            public void setText(final String text) {
+                this.text = text;
+            }
+        };
     }
 
     private void assertShows(final Generation generation, final long number) {

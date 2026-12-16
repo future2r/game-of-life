@@ -1,10 +1,16 @@
 package name.ulbricht.gameoflife.view;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Random;
 import java.util.random.RandomGenerator;
 
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.StringBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
@@ -15,14 +21,23 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.value.ObservableStringValue;
+import javafx.geometry.Point2D;
 
+import name.ulbricht.gameoflife.Messages;
 import name.ulbricht.gameoflife.model.Cell;
 import name.ulbricht.gameoflife.model.Generation;
 import name.ulbricht.gameoflife.model.Rule;
 import name.ulbricht.gameoflife.model.Simulation;
 import name.ulbricht.gameoflife.pattern.Pattern;
+import name.ulbricht.gameoflife.pattern.PatternLibrary;
 import name.ulbricht.gameoflife.pattern.RandomFill;
+import name.ulbricht.gameoflife.pattern.RleException;
+import name.ulbricht.gameoflife.pattern.RleReader;
+import name.ulbricht.gameoflife.pattern.RleWriter;
 import name.ulbricht.gameoflife.settings.Appearance;
+import name.ulbricht.gameoflife.settings.Settings;
+import name.ulbricht.gameoflife.settings.WindowState;
 
 /// State and commands of the main window.
 public final class MainViewModel {
@@ -34,6 +49,8 @@ public final class MainViewModel {
     public static final int MAX_SPEED = 60;
 
     private static final int DEFAULT_SPEED = 10;
+    private static final int DEFAULT_DENSITY = 30;
+    private static final String FILE_EXTENSION = ".rle";
 
     private final Simulation simulation = new Simulation();
     private final StepClock clock = new StepClock();
@@ -52,14 +69,24 @@ public final class MainViewModel {
 
     private final ReadOnlyObjectWrapper<Rule> rule = new ReadOnlyObjectWrapper<>(this, "rule", Rule.CONWAY);
     private final ReadOnlyObjectWrapper<Pattern> placing = new ReadOnlyObjectWrapper<>(this, "placing");
-    private final ObjectProperty<Cell> pointer = new SimpleObjectProperty<>(this, "pointer");
+    private final ObjectProperty<Point2D> pointer = new SimpleObjectProperty<>(this, "pointer");
     private final ReadOnlyObjectWrapper<Path> file = new ReadOnlyObjectWrapper<>(this, "file");
     private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
+    private final StringBinding title = Bindings.createStringBinding(this::createTitle, this.file, this.modified);
+
+    private Dialogs dialogs;
+    private TextClipboard clipboard;
+    private Path folder;
+    private int density = DEFAULT_DENSITY;
 
     /// Name and comments of the opened file, kept for saving.
     private String name = "";
     private List<String> comments = List.of();
+    /// The rule a new, empty world begins with: the one the user chose last.
     private Rule preferredRule = Rule.CONWAY;
+
+    /// Whether the start state exists nowhere but here, so that going back to it makes the world modified.
+    private boolean startUnsaved;
 
     /// The cell the current stroke has reached, or `null` while nothing is drawn.
     private Cell strokeEnd;
@@ -161,20 +188,6 @@ public final class MainViewModel {
         return this.simulation.getPopulationHistory();
     }
 
-    /// Returns the rule a new, empty world begins with: the one the user chose last.
-    ///
-    /// @return the rule
-    public Rule getPreferredRule() {
-        return this.preferredRule;
-    }
-
-    /// Sets the rule a new, empty world begins with, without changing the current world.
-    ///
-    /// @param preferredRule the rule
-    public void setPreferredRule(final Rule preferredRule) {
-        this.preferredRule = preferredRule;
-    }
-
     /// The rule of the simulation.
     ///
     /// @return the property; [#changeRule(Rule)] changes it
@@ -189,10 +202,10 @@ public final class MainViewModel {
         return this.placing.getReadOnlyProperty();
     }
 
-    /// The cell under the pointer.
+    /// The position of the pointer in the view, in pixels.
     ///
-    /// @return the property; its value is `null` while the pointer is outside of the world
-    public ObjectProperty<Cell> pointerProperty() {
+    /// @return the property; its value is `null` while the pointer is outside of the view
+    public ObjectProperty<Point2D> pointerProperty() {
         return this.pointer;
     }
 
@@ -203,7 +216,14 @@ public final class MainViewModel {
         return this.file.getReadOnlyProperty();
     }
 
-    /// Whether cells were drawn or placed since the world was last opened or saved.
+    /// The title of the window: the name of the file and a mark for unsaved changes.
+    ///
+    /// @return the observable title
+    public ObservableStringValue titleProperty() {
+        return this.title;
+    }
+
+    /// Whether the world contains cells drawn or placed by hand that are not saved.
     ///
     /// @return the property
     public ReadOnlyBooleanProperty modifiedProperty() {
@@ -237,7 +257,7 @@ public final class MainViewModel {
         final var pattern = this.placing.get();
         if (pattern != null) {
             edit(this.simulation.getCurrent().with(pattern.centeredAt(center.x(), center.y()).cells()));
-            this.modified.set(true);
+            markModified();
             cancelPlacing();
         }
     }
@@ -246,11 +266,13 @@ public final class MainViewModel {
     ///
     /// @return the preview, or empty if nothing is placed or the pointer is outside of the world
     public Optional<Generation> getPreview() {
-        final var center = this.pointer.get();
+        final var position = this.pointer.get();
         final var pattern = this.placing.get();
-        return center == null || pattern == null
-                ? Optional.empty()
-                : Optional.of(pattern.centeredAt(center.x(), center.y()));
+        if (position == null || pattern == null) {
+            return Optional.empty();
+        }
+        final var center = getViewport().toCell(position.getX(), position.getY());
+        return Optional.of(pattern.centeredAt(center.x(), center.y()));
     }
 
     /// Stops the simulation and shows a pattern with its rule as the new world.
@@ -264,6 +286,11 @@ public final class MainViewModel {
         applyRule(pattern.rule());
         replaceWorld(pattern.centeredAt(0, 0), source);
         fitView();
+    }
+
+    /// Shows the pattern the application starts with. The view must have its size already.
+    public void showInitialPattern() {
+        open(PatternLibrary.load(PatternLibrary.INITIAL_PATTERN), null);
     }
 
     /// Stops the simulation and fills the visible area with random cells.
@@ -284,12 +311,177 @@ public final class MainViewModel {
         return new Pattern(this.name, this.comments, this.simulation.getRule(), this.simulation.getCurrent());
     }
 
-    /// Records that the world was saved.
+    /// Sets how the commands reach the user and the clipboard. Called once, before the first of them is used.
     ///
-    /// @param target the file it was saved to
-    public void markSaved(final Path target) {
-        this.file.set(target);
+    /// @param newDialogs   the questions and messages
+    /// @param newClipboard the clipboard
+    void connect(final Dialogs newDialogs, final TextClipboard newClipboard) {
+        this.dialogs = newDialogs;
+        this.clipboard = newClipboard;
+    }
+
+    /// Takes over stored settings. Window and areas belong to the view and are not evaluated.
+    ///
+    /// @param settings the settings
+    public void applySettings(final Settings settings) {
+        this.appearance.set(settings.appearance());
+        this.gridVisible.set(settings.gridVisible());
+        this.speed.set(Math.clamp(settings.speed(), MIN_SPEED, MAX_SPEED));
+        this.preferredRule = settings.rule();
+        this.folder = settings.folder().orElse(null);
+    }
+
+    /// Returns the current settings to store them.
+    ///
+    /// @param window  position and size of the window
+    /// @param library the state of the library area
+    /// @param history the state of the history area
+    /// @return the settings
+    public Settings getSettings(final WindowState window, final Settings.Area library, final Settings.Area history) {
+        return new Settings(Optional.of(window), library, history, this.appearance.get(), this.gridVisible.get(),
+                this.speed.get(), this.preferredRule, Optional.ofNullable(this.folder));
+    }
+
+    /// Asks what to do with unsaved changes, if there are any, and saves them if the user wants it.
+    ///
+    /// @return `true` if the world may be given up now
+    public boolean confirmUnsavedChanges() {
+        if (!this.modified.get()) {
+            return true;
+        }
+        return switch (dialogs().askAboutUnsavedChanges()) {
+            case SAVE -> save();
+            case DISCARD -> true;
+            case CANCEL -> false;
+        };
+    }
+
+    /// Begins with an empty world, unless the user wants to keep unsaved changes.
+    public void newWorld() {
+        if (confirmUnsavedChanges()) {
+            clear();
+        }
+    }
+
+    /// Asks for a file and opens it, unless the user wants to keep unsaved changes.
+    public void openFile() {
+        if (!confirmUnsavedChanges()) {
+            return;
+        }
+        final var source = dialogs().chooseFileToOpen(this.folder);
+        if (source == null) {
+            return;
+        }
+        this.folder = source.toAbsolutePath().getParent();
+        try {
+            open(RleReader.read(Files.readAllBytes(source)), source);
+        } catch (final IOException e) {
+            dialogs().showError(Messages.format("file.openFailed", source.getFileName(), describe(e)));
+        } catch (final RleException e) {
+            dialogs().showError(Messages.format("file.invalid", source.getFileName(), describe(e)));
+        }
+    }
+
+    /// Saves the current generation to the file of the world. Asks for a file if there is none.
+    ///
+    /// @return `true` if the world was saved
+    public boolean save() {
+        return saveTo(this.file.get());
+    }
+
+    /// Asks for a file and saves the current generation to it.
+    ///
+    /// @return `true` if the world was saved
+    public boolean saveAs() {
+        return saveTo(null);
+    }
+
+    /// Copies the current generation to the clipboard.
+    public void copy() {
+        this.clipboard.setText(RleWriter.write(toPattern()));
+    }
+
+    /// Takes a pattern from the clipboard, which then follows the pointer until it is placed.
+    public void paste() {
+        final var text = this.clipboard.getText();
+        if (text == null || text.isBlank()) {
+            dialogs().showError(Messages.format("clipboard.empty"));
+            return;
+        }
+        try {
+            beginPlacing(RleReader.read(text));
+        } catch (final RleException e) {
+            dialogs().showError(Messages.format("clipboard.invalid", describe(e)));
+        }
+    }
+
+    /// Asks for a density and fills the visible area with random cells, unless the user wants to keep unsaved
+    /// changes.
+    public void fillRandomly() {
+        if (confirmUnsavedChanges()) {
+            dialogs().askForDensity(this.density).ifPresent(percent -> {
+                this.density = percent;
+                fillRandomly(percent / 100.0, new Random());
+            });
+        }
+    }
+
+    private boolean saveTo(final Path target) {
+        // the simulation may go on while the dialog is open: save what was visible before
+        final var pattern = toPattern();
+        final var number = this.simulation.getGenerationNumber();
+        final var chosen = target != null ? target : chooseTarget();
+        if (chosen == null) {
+            return false;
+        }
+        try {
+            Files.writeString(chosen, RleWriter.write(pattern));
+        } catch (final IOException e) {
+            dialogs().showError(Messages.format("file.saveFailed", chosen.getFileName(), describe(e)));
+            return false;
+        }
+        this.file.set(chosen);
         this.modified.set(false);
+        // the file now holds a later generation, so the start state exists only here
+        this.startUnsaved = number > 0;
+        return true;
+    }
+
+    private Path chooseTarget() {
+        final var chosen = dialogs().chooseFileToSave(this.folder);
+        if (chosen == null) {
+            return null;
+        }
+        this.folder = chosen.toAbsolutePath().getParent();
+        final var fileName = chosen.getFileName().toString();
+        if (fileName.toLowerCase(Locale.ROOT).endsWith(FILE_EXTENSION)) {
+            return chosen;
+        }
+        // not every system adds the extension, and then it has not asked about this file either
+        final var extended = chosen.resolveSibling(fileName + FILE_EXTENSION);
+        return !Files.exists(extended) || dialogs().confirmOverwrite(extended) ? extended : null;
+    }
+
+    /// Returns the dialogs to show one of them. The view does not see the mouse button being released over a
+    /// dialog, so a stroke ends here.
+    private Dialogs dialogs() {
+        endStroke();
+        return this.dialogs;
+    }
+
+    private static String describe(final IOException exception) {
+        // the message is often just the file name
+        return exception.getClass().getSimpleName() + ", " + exception.getLocalizedMessage();
+    }
+
+    private static String describe(final RleException exception) {
+        return Messages.format("rle." + exception.getProblem().name(), exception.getLine());
+    }
+
+    private String createTitle() {
+        return (this.modified.get() ? "*" : "") + (this.file.get() == null
+                ? Messages.format("application.title")
+                : Messages.format("application.titleWithFile", this.file.get().getFileName()));
     }
 
     /// Starts the simulation, or stops it if it is running.
@@ -305,11 +497,15 @@ public final class MainViewModel {
         publish();
     }
 
-    /// Stops the simulation and goes back to the start state.
+    /// Stops the simulation and goes back to the start state. This is a modification again if the start state was
+    /// never saved.
     public void reset() {
         stop();
         this.simulation.reset();
         publish();
+        if (this.startUnsaved) {
+            this.modified.set(true);
+        }
     }
 
     /// Stops the simulation and begins with an empty world and the rule the user chose last.
@@ -407,16 +603,22 @@ public final class MainViewModel {
     }
 
     private void applyRule(final Rule newRule) {
+        if (!newRule.equals(this.simulation.getRule())) {
+            // the current generation becomes the start state
+            this.startUnsaved = this.modified.get();
+        }
         this.simulation.setRule(newRule);
         this.rule.set(newRule);
         publish();
     }
 
     private void replaceWorld(final Generation world, final Path source) {
+        endStroke();
         cancelPlacing();
         edit(world);
         this.file.set(source);
         this.modified.set(false);
+        this.startUnsaved = false;
     }
 
     private void stop() {
@@ -426,7 +628,12 @@ public final class MainViewModel {
     private void apply(final List<Cell> cells) {
         final var current = this.simulation.getCurrent();
         edit(this.erasing ? current.without(cells) : current.with(cells));
+        markModified();
+    }
+
+    private void markModified() {
         this.modified.set(true);
+        this.startUnsaved = true;
     }
 
     private void publish() {
