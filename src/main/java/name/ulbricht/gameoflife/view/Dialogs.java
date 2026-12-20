@@ -38,6 +38,11 @@ interface Dialogs {
     /// @return the density in percent, or empty if the user canceled
     OptionalInt askForDensity(int percent);
 
+    /// Shows what the application is and on which system it runs.
+    ///
+    /// @param about the values to show
+    void showAbout(AboutInfo about);
+
     /// Shows an error message.
     ///
     /// @param message the localized message

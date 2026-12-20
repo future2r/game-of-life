@@ -70,6 +70,9 @@
                     <MenuItem text="%simulation.step" accelerator="Period" onAction="#handleStep" />
                     <MenuItem text="%simulation.reset" accelerator="Home" onAction="#handleReset" />
                 </Menu>
+                <Menu text="%menu.help">
+                    <MenuItem text="%menu.help.about" onAction="#handleAbout" />
+                </Menu>
             </MenuBar>
             <ToolBar>
                 <Button fx:id="newButton" accessibleText="%toolbar.new" onAction="#handleNew">

@@ -73,6 +73,15 @@ final class WindowDialogs implements Dialogs {
     }
 
     @Override
+    public void showAbout(final AboutInfo about) {
+        final var dialog = new Dialog<ButtonType>();
+        dialog.setDialogPane(new AboutPane(about));
+        prepare(dialog);
+        dialog.setTitle(Messages.format("about.title"));
+        dialog.showAndWait();
+    }
+
+    @Override
     public void showError(final String message) {
         final var alert = new Alert(Alert.AlertType.ERROR, message);
         prepare(alert);

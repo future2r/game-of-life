@@ -153,3 +153,29 @@
 .hint-label {
     -fx-font-style: italic;
 }
+
+.about-content {
+    -fx-spacing: 1em;
+}
+
+.about-header {
+    -fx-spacing: 1.2em;
+}
+
+.about-title {
+    -fx-spacing: 0.3em;
+}
+
+.about-name {
+    -fx-font-size: 1.5em;
+    -fx-font-weight: bold;
+}
+
+.about-description {
+    -fx-pref-width: 22em;
+}
+
+.about-details {
+    -fx-hgap: 1.2em;
+    -fx-vgap: 0.3em;
+}

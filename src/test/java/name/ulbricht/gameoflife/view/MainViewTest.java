@@ -23,6 +23,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
@@ -739,6 +740,9 @@ class MainViewTest {
 
                 answerNextDialog(ButtonData.OK_DONE);
                 dialogs.showError("Error");
+
+                answerNextDialog(ButtonData.CANCEL_CLOSE);
+                dialogs.showAbout(AboutInfo.ofRuntime());
             } finally {
                 stage.close();
             }
@@ -759,6 +763,31 @@ class MainViewTest {
             assertEquals(62, pane.getPercent());
             slider.setValue(100);
             assertEquals(95, pane.getPercent());
+            return null;
+        });
+    }
+
+    @Test
+    void aboutPaneShowsTheValues() throws Exception {
+        onFxThread(() -> {
+            final var pane = new AboutPane(new AboutInfo("Version 1.2.3", "27+36", "27.0.1", "Linux 6.8 (amd64)"));
+            final var content = pane.getContent();
+            assertEquals("Version 1.2.3", ((Label) content.lookup("#versionLabel")).getText());
+            assertEquals("27+36", ((Label) content.lookup("#javaLabel")).getText());
+            assertEquals("27.0.1", ((Label) content.lookup("#javaFxLabel")).getText());
+            assertEquals("Linux 6.8 (amd64)", ((Label) content.lookup("#operatingSystemLabel")).getText());
+            assertEquals(List.of(ButtonData.CANCEL_CLOSE),
+                    pane.getButtonTypes().stream().map(ButtonType::getButtonData).toList());
+            return null;
+        });
+    }
+
+    @Test
+    void helpMenuShowsTheAboutDialog() throws Exception {
+        onFxThread(() -> {
+            final var window = new Window();
+            window.fireMenuItem("About Game of Life…");
+            assertEquals(AboutInfo.ofRuntime(), window.dialogs.getAbout());
             return null;
         });
     }
@@ -1051,6 +1080,19 @@ class MainViewTest {
         } finally {
             Locale.setDefault(Locale.US);
         }
+    }
+
+    /// Renders the About dialog, light and in English:
+    /// `mvnw test -Dtest=MainViewTest -Dscreenshot.about=target/about.png`.
+    @Test
+    @EnabledIfSystemProperty(named = "screenshot.about", matches = ".+")
+    void renderAboutScreenshot() throws Exception {
+        final var image = onFxThread(() -> {
+            final var scene = new Scene(new AboutPane(AboutInfo.ofRuntime()));
+            scene.getStylesheets().add(MainView.getStylesheet());
+            return scene.snapshot(null);
+        });
+        write(image, Path.of(System.getProperty("screenshot.about")));
     }
 
     private static WritableImage renderWindow(final Appearance appearance, final String pattern) throws Exception {

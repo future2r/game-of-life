@@ -11,6 +11,7 @@ JavaFX 27.
 - Opens, saves, copies and pastes patterns in the common RLE format.
 - Fills the visible area with random cells, at a density from 5 % to 95 % and with about 10,000 living cells at most.
 - A chart of the population, light and dark colors, texts in English and German (by the language of the system).
+- An About dialog (Help menu) with the version of the application, Java, JavaFX and the operating system.
 
 ## Usage
 

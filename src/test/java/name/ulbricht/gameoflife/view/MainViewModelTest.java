@@ -435,6 +435,14 @@ class MainViewModelTest {
                 this.viewModel.getPreview());
     }
 
+    @Test
+    void aboutShowsTheRunningSystemAndKeepsTheWorld() {
+        this.viewModel.showAbout();
+
+        assertEquals(AboutInfo.ofRuntime(), this.dialogs.getAbout());
+        assertShows(Worlds.GLIDER, 0);
+    }
+
     private static Settings settings(final int speed, final Optional<Path> folder) {
         return new Settings(Optional.empty(), Settings.DEFAULTS.library(), Settings.DEFAULTS.history(),
                 Appearance.SYSTEM, true, speed, Rule.CONWAY, folder);

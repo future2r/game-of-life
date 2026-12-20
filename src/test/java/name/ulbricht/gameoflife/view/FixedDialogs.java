@@ -14,6 +14,7 @@ final class FixedDialogs implements Dialogs {
     private int offeredDensity;
     private Path folder;
     private String error = "";
+    private AboutInfo about;
 
     void setFile(final Path file) {
         this.file = file;
@@ -49,6 +50,11 @@ final class FixedDialogs implements Dialogs {
         return this.error;
     }
 
+    /// Returns what the last About dialog showed, or `null` if there was none.
+    AboutInfo getAbout() {
+        return this.about;
+    }
+
     @Override
     public Path chooseFileToOpen(final Path folder) {
         this.folder = folder;
@@ -76,6 +82,11 @@ final class FixedDialogs implements Dialogs {
     public OptionalInt askForDensity(final int percent) {
         this.offeredDensity = percent;
         return this.density;
+    }
+
+    @Override
+    public void showAbout(final AboutInfo shown) {
+        this.about = shown;
     }
 
     @Override

@@ -49,7 +49,8 @@ Features and usage: `README.md`.
   `mvnw test -Dtest=GenerationBenchmark -Dbenchmark=true`.
 - Tests need no display: JavaFX runs on its headless platform (`test.jvm.options`); keep it that way.
 - Look at the UI without opening a window: `mvnw test -Dtest=MainViewTest` with `-Dscreenshot=target/screenshot.png`
-  (light, English) or `-Dscreenshot.dark=target/screenshot-dark.png` (dark, German). After a visible change, render
+  (light, English), `-Dscreenshot.dark=target/screenshot-dark.png` (dark, German) or
+  `-Dscreenshot.about=target/about.png` (the About dialog, light, English). After a visible change, render
   `docs/screenshot.png` again.
 - Never edit the PNG/ICO/ICNS icons by hand: change `tools/IconGenerator.java`, run `java tools/IconGenerator.java`
   and commit its output.

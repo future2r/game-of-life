@@ -404,6 +404,11 @@ public final class MainViewController {
     }
 
     @FXML
+    private void handleAbout() {
+        this.viewModel.showAbout();
+    }
+
+    @FXML
     private void handleExit() {
         if (this.viewModel.confirmUnsavedChanges()) {
             Platform.exit();

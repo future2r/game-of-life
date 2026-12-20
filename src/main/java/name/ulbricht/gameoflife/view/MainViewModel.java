@@ -419,6 +419,11 @@ public final class MainViewModel {
         }
     }
 
+    /// Shows what the application is and on which system it runs.
+    public void showAbout() {
+        dialogs().showAbout(AboutInfo.ofRuntime());
+    }
+
     /// Asks for a density and fills the visible area with random cells, unless the user wants to keep unsaved
     /// changes.
     public void fillRandomly() {
