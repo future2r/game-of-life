@@ -1,11 +1,10 @@
 # Game of Life
 
 Explores Conway's Game of Life and related rules in an unbounded world, with Java 27 and JavaFX 27.
-Features and usage: `README.md`.
 
 ## Build
 
-- Maven Wrapper (Maven 3.10.3) on JDK 27 (`JAVA_HOME`); compiling, tests, `exec:exec`, jlink and jpackage use the
+- Maven Wrapper on JDK 27 (`JAVA_HOME`); compiling, tests, `exec:exec`, jlink and jpackage use the
   JDK 27 toolchain from `~/.m2/toolchains.xml`.
 - `mvnw verify`: compiles with `-Xlint:all -Werror`, runs Checkstyle (also on test code), all tests, and javadoc with
   doclint on the main code (every public and protected element needs a complete doc comment).

@@ -11,44 +11,11 @@ JavaFX 27.
 - Opens, saves, copies and pastes patterns in the common RLE format.
 - Fills the visible area with random cells, at a density from 5 % to 95 % and with about 10,000 living cells at most.
 - A chart of the population, light and dark colors, texts in English and German (by the language of the system).
-- An About dialog (Help menu) with the version of the application, Java, JavaFX and the operating system.
-
-## Usage
-
-| Input | Effect |
-| --- | --- |
-| Left button | Draws; erases if the first cell is alive |
-| Right button | Drags the view |
-| Mouse wheel | Zooms |
-| Click on a pattern | The pattern follows the pointer; the next click places it, Esc cancels |
-| Space | Starts and stops the simulation |
-| Period | Single step |
-| Home | Back to the start: the world as it was after the last change by hand or of the rule |
-| F | Fits the world into the view |
-| G | Shows and hides the grid |
-| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | New world, open, save, save as |
-| Ctrl+C, Ctrl+V | Copies the world, takes a pattern from the clipboard to place it |
 
 ## Requirements
 
-- JDK 27, with `JAVA_HOME` pointing to it: Maven runs on it.
-- An entry for this JDK in `~/.m2/toolchains.xml`: compiling, testing, running and packaging use it.
-
-  ```xml
-  <toolchains>
-      <toolchain>
-          <type>jdk</type>
-          <provides>
-              <version>27</version>
-          </provides>
-          <configuration>
-              <jdkHome>/path/to/jdk-27</jdkHome>
-          </configuration>
-      </toolchain>
-  </toolchains>
-  ```
-
-Maven itself is provided by the Maven Wrapper.
+JDK 27 as `JAVA_HOME` (Maven runs on it) and as a toolchain in `~/.m2/toolchains.xml` (compiling, tests, running and
+packaging use it).
 
 ## Build and run
 
@@ -57,8 +24,6 @@ Maven itself is provided by the Maven Wrapper.
 | `./mvnw verify` | Compiles (warnings are errors), checks the code style with Checkstyle, runs the tests, checks the Javadoc for completeness |
 | `./mvnw compile exec:exec` | Starts the application |
 | `./mvnw -Ppackage package` | Runtime image (`target/image`), application folder (`target/dist/Game of Life`) and its ZIP |
-
-On Windows use `mvnw.cmd` instead of `./mvnw`.
 
 ## Releases
 
