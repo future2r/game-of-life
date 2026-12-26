@@ -5,13 +5,6 @@ JavaFX 27.
 
 ![Game of Life: the Gosper glider gun with its gliders, the library of patterns, a pulsar about to be placed, and the population history](docs/screenshot.png)
 
-- The world is unbounded: patterns grow and travel in every direction, and everything is computed, visible or not.
-- A library of 27 patterns: still lifes, oscillators, spaceships, guns and methuselahs.
-- Any rule in B/S notation except B0. `B3/S23` means: a cell is born with 3 living neighbors and survives with 2 or 3.
-- Opens, saves, copies and pastes patterns in the common RLE format.
-- Fills the visible area with random cells, at a density from 5 % to 95 % and with about 10,000 living cells at most.
-- A chart of the population, light and dark colors, texts in English and German (by the language of the system).
-
 ## Requirements
 
 JDK 27 as `JAVA_HOME` (Maven runs on it) and as a toolchain in `~/.m2/toolchains.xml` (compiling, tests, running and
