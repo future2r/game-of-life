@@ -45,19 +45,7 @@ public final class GameOfLifeApp extends Application {
         this.controller = loader.getController();
         this.stage = primaryStage;
 
-        // On small or highly scaled screens, leave room for the title bar and the taskbar.
-        final var screen = Screen.getPrimary().getVisualBounds();
-        primaryStage.setScene(new Scene(root,
-                Math.min(WINDOW_WIDTH, screen.getWidth() * 0.9), Math.min(WINDOW_HEIGHT, screen.getHeight() * 0.85)));
-        AppIcons.apply(primaryStage);
-        primaryStage.titleProperty().bind(this.controller.getViewModel().titleProperty());
-        primaryStage.setMinWidth(MIN_WINDOW_WIDTH);
-        primaryStage.setMinHeight(MIN_WINDOW_HEIGHT);
-        primaryStage.setOnCloseRequest(event -> {
-            if (!this.controller.getViewModel().confirmUnsavedChanges()) {
-                event.consume();
-            }
-        });
+        prepareStage(root);
         // before the window is shown, so that it does not flash in the wrong color
         this.controller.applySettings(settings);
         settings.window().filter(GameOfLifeApp::isReachable).ifPresent(this::restoreWindow);
@@ -80,6 +68,22 @@ public final class GameOfLifeApp extends Application {
             this.store.save(this.controller.getSettings(new WindowState(this.window.x(), this.window.y(),
                     this.window.width(), this.window.height(), this.stage.isMaximized())));
         }
+    }
+
+    private void prepareStage(final Parent root) {
+        // On small or highly scaled screens, leave room for the title bar and the taskbar.
+        final var screen = Screen.getPrimary().getVisualBounds();
+        this.stage.setScene(new Scene(root,
+                Math.min(WINDOW_WIDTH, screen.getWidth() * 0.9), Math.min(WINDOW_HEIGHT, screen.getHeight() * 0.85)));
+        AppIcons.apply(this.stage);
+        this.stage.titleProperty().bind(this.controller.getViewModel().titleProperty());
+        this.stage.setMinWidth(MIN_WINDOW_WIDTH);
+        this.stage.setMinHeight(MIN_WINDOW_HEIGHT);
+        this.stage.setOnCloseRequest(event -> {
+            if (!this.controller.getViewModel().confirmUnsavedChanges()) {
+                event.consume();
+            }
+        });
     }
 
     private static boolean isReachable(final WindowState state) {

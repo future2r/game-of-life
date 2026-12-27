@@ -60,9 +60,13 @@ public final class SettingsStore {
         final var window = new WindowState(node.getDouble("x", Double.NaN), node.getDouble("y", Double.NaN),
                 node.getDouble("width", Double.NaN), node.getDouble("height", Double.NaN),
                 node.getBoolean("maximized", false));
+        return Optional.of(window).filter(SettingsStore::isComplete);
+    }
+
+    private static boolean isComplete(final WindowState window) {
         // a sum is finite only if every value is
         return Double.isFinite(window.x() + window.y() + window.width() + window.height())
-                && window.width() > 0 && window.height() > 0 ? Optional.of(window) : Optional.empty();
+                && window.width() > 0 && window.height() > 0;
     }
 
     private void saveWindow(final WindowState window) {

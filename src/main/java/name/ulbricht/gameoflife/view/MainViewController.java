@@ -315,14 +315,25 @@ public final class MainViewController {
         this.ruleField.setConverter(new RuleConverter());
         this.ruleField.getItems().setAll(RuleConverter.knownRules());
         this.viewModel.ruleProperty().subscribe(this.ruleField::setValue);
-        this.ruleField.valueProperty().subscribe(rule -> {
-            if (rule == null) {
-                // the input was not valid: show the rule that is still in use
-                Platform.runLater(() -> this.ruleField.setValue(this.viewModel.ruleProperty().get()));
-            } else if (!rule.equals(this.viewModel.ruleProperty().get())) {
-                this.viewModel.changeRule(rule);
-            }
-        });
+        this.ruleField.valueProperty().subscribe(this::handleRuleValue);
+        confirmRuleChosenFromList();
+        confirmTypedRule();
+        this.ruleField.getEditor().textProperty().subscribe(text ->
+                this.ruleField.pseudoClassStateChanged(INVALID, RuleConverter.parse(text).isEmpty()));
+        keepTextKeys(this.ruleField);
+    }
+
+    private void handleRuleValue(final Rule rule) {
+        if (rule == null) {
+            // the input was not valid: show the rule that is still in use
+            Platform.runLater(() -> this.ruleField.setValue(this.viewModel.ruleProperty().get()));
+        } else if (!rule.equals(this.viewModel.ruleProperty().get())) {
+            this.viewModel.changeRule(rule);
+        }
+    }
+
+    private void confirmRuleChosenFromList() {
+        // the list exists only after the skin was created
         this.ruleField.skinProperty().subscribe(skin -> {
             if (skin instanceof final ComboBoxListViewSkin<?> listSkin) {
                 final var list = listSkin.getPopupContent();
@@ -334,6 +345,9 @@ public final class MainViewController {
                 });
             }
         });
+    }
+
+    private void confirmTypedRule() {
         this.ruleField.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 RuleConverter.parse(this.ruleField.getEditor().getText()).ifPresent(this::confirmRule);
@@ -346,9 +360,6 @@ public final class MainViewController {
                 RuleConverter.parse(text).ifPresent(this::confirmRule);
             }
         });
-        this.ruleField.getEditor().textProperty().subscribe(text ->
-                this.ruleField.pseudoClassStateChanged(INVALID, RuleConverter.parse(text).isEmpty()));
-        keepTextKeys(this.ruleField);
     }
 
     /// Takes the rule in use as the choice of the user. The rule field reports only a rule that differs from it.

@@ -1,6 +1,7 @@
 package name.ulbricht.gameoflife.pattern;
 
 import java.util.Comparator;
+import java.util.List;
 
 import name.ulbricht.gameoflife.model.Cell;
 
@@ -55,15 +56,21 @@ public final class RleWriter {
             if (first.x() > x) {
                 writeRun(first.x() - x, 'b');
             }
-            var length = 1;
-            while (index + length < cells.size()
-                    && cells.get(index + length).equals(first.translate(length, 0))) {
-                length++;
-            }
+            final var length = countAdjacent(cells, index);
             writeRun(length, 'o');
             x = first.x() + length;
             index += length;
         }
+    }
+
+    /// Returns how many cells lie side by side from a position in the sorted list on.
+    private static int countAdjacent(final List<Cell> cells, final int index) {
+        final var first = cells.get(index);
+        var length = 1;
+        while (index + length < cells.size() && cells.get(index + length).equals(first.translate(length, 0))) {
+            length++;
+        }
+        return length;
     }
 
     private void writeRun(final int length, final char tag) {

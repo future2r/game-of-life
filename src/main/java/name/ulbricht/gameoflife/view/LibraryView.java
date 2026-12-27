@@ -3,6 +3,7 @@ package name.ulbricht.gameoflife.view;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.TextField;
@@ -26,7 +27,7 @@ public final class LibraryView extends VBox {
     @FXML
     private TreeView<Entry> tree;
 
-    private final List<Group> groups = List.of(PatternLibrary.Category.values()).stream().map(Group::of).toList();
+    private final List<Group> groups = Stream.of(PatternLibrary.Category.values()).map(Group::of).toList();
 
     private Consumer<Pattern> onPatternChosen = _ -> { };
 
@@ -44,8 +45,11 @@ public final class LibraryView extends VBox {
     private record Group(Entry title, List<Entry> patterns) {
 
         static Group of(final PatternLibrary.Category category) {
-            return new Group(new Entry(Messages.format("library." + category.name()), null), category.ids().stream()
-                    .map(id -> new Entry(Messages.format("library." + id), PatternLibrary.load(id))).toList());
+            final var title = new Entry(Messages.format("library." + category.name()), null);
+            final var patterns = category.ids().stream()
+                    .map(id -> new Entry(Messages.format("library." + id), PatternLibrary.load(id)))
+                    .toList();
+            return new Group(title, patterns);
         }
     }
 

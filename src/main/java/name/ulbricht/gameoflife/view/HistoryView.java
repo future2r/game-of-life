@@ -76,16 +76,20 @@ public final class HistoryView extends Region {
         final var graphics = this.canvas.getGraphicsContext2D();
         graphics.clearRect(0, 0, getWidth(), getHeight());
         if (this.viewModel != null) {
-            draw(graphics, this.viewModel.getPopulationHistory());
+            final var history = this.viewModel.getPopulationHistory();
+            final var maximum = history.stream().mapToInt(Integer::intValue).max().orElse(0);
+            drawMaximum(graphics, maximum);
+            drawLine(graphics, history, maximum);
         }
     }
 
-    private void draw(final GraphicsContext graphics, final List<Integer> history) {
-        final var maximum = history.stream().mapToInt(Integer::intValue).max().orElse(0);
+    private void drawMaximum(final GraphicsContext graphics, final int maximum) {
         graphics.setFill(this.textColor.get());
         graphics.setTextBaseline(VPos.TOP);
         graphics.fillText(Messages.format("history.maximum", maximum), PADDING, PADDING / 2);
+    }
 
+    private void drawLine(final GraphicsContext graphics, final List<Integer> history, final int maximum) {
         final var top = PADDING + TEXT_HEIGHT;
         final var height = getHeight() - top - PADDING;
         final var distance = (getWidth() - 2 * PADDING) / (Math.max(MIN_GENERATIONS, history.size()) - 1);

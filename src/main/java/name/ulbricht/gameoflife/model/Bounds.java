@@ -29,4 +29,12 @@ public record Bounds(int minX, int minY, int maxX, int maxY) {
     public int height() {
         return this.maxY - this.minY + 1;
     }
+
+    /// Tells whether a cell lies within the limits.
+    ///
+    /// @param cell the cell to look up
+    /// @return `true` if the cell belongs to the rectangle
+    public boolean contains(final Cell cell) {
+        return cell.x() >= this.minX && cell.x() <= this.maxX && cell.y() >= this.minY && cell.y() <= this.maxY;
+    }
 }

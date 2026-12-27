@@ -56,8 +56,11 @@ public final class RleReader {
     private String oldRule;
     private int oldRuleLine;
 
+    /// The position of the next cell.
     private int x;
     private int y;
+
+    /// The count in front of the next tag, or 0 if none was read yet.
     private int count;
 
     private RleReader(final String text) {
@@ -104,15 +107,15 @@ public final class RleReader {
         var cellsBegun = false;
         for (var index = 0; index < this.lines.size(); index++) {
             final var line = this.lines.get(index).strip();
-            final var number = index + 1;
+            final var lineNumber = index + 1;
             if (line.startsWith("#")) {
-                readComment(line, number);
-            } else if (!cellsBegun && line.regionMatches(true, 0, "x", 0, 1)) {
-                readHeader(line, number);
+                readComment(line, lineNumber);
+            } else if (!cellsBegun && (line.startsWith("x") || line.startsWith("X"))) {
+                readHeader(line, lineNumber);
                 cellsBegun = true;
             } else if (!line.isEmpty()) {
                 cellsBegun = true;
-                if (readCells(line, number)) {
+                if (readCells(line, lineNumber)) {
                     return new Pattern(this.name, this.comments, findRule(), Generation.of(this.cells));
                 }
             }
@@ -127,61 +130,61 @@ public final class RleReader {
         return this.oldRule == null ? Rule.CONWAY : readRule(this.oldRule, this.oldRuleLine);
     }
 
-    private void readComment(final String line, final int number) {
+    private void readComment(final String line, final int lineNumber) {
         if (line.startsWith(NAME_PREFIX)) {
             this.name = line.substring(NAME_PREFIX.length()).strip();
         } else if (line.startsWith(RULE_PREFIX)) {
             this.oldRule = line.substring(RULE_PREFIX.length()).strip();
-            this.oldRuleLine = number;
+            this.oldRuleLine = lineNumber;
         } else if (COMMENT.matcher(line).matches()) {
             this.comments.add(line);
         }
         // other lines hold positions, which are not kept
     }
 
-    private void readHeader(final String line, final int number) throws RleException {
+    private void readHeader(final String line, final int lineNumber) throws RleException {
         final var matcher = HEADER.matcher(line);
         if (!matcher.matches()) {
-            throw new RleException(Problem.INVALID_HEADER, number);
+            throw new RleException(Problem.INVALID_HEADER, lineNumber);
         }
         if (matcher.group(1) != null) {
-            this.rule = readRule(matcher.group(1), number);
+            this.rule = readRule(matcher.group(1), lineNumber);
         }
     }
 
-    private static Rule readRule(final String notation, final int number) throws RleException {
-        final var matcher = SURVIVAL_FIRST.matcher(notation);
+    private static Rule readRule(final String notation, final int lineNumber) throws RleException {
+        final var older = SURVIVAL_FIRST.matcher(notation);
         try {
-            return Rule.parse(matcher.matches() ? "B" + matcher.group(2) + "/S" + matcher.group(1) : notation);
+            return Rule.parse(older.matches() ? "B" + older.group(2) + "/S" + older.group(1) : notation);
         } catch (IllegalArgumentException _) {
-            throw new RleException(Problem.UNSUPPORTED_RULE, number);
+            throw new RleException(Problem.UNSUPPORTED_RULE, lineNumber);
         }
     }
 
     /// Reads a line of cells.
     ///
     /// @return `true` if the line contains the end of the pattern
-    private boolean readCells(final String line, final int number) throws RleException {
+    private boolean readCells(final String line, final int lineNumber) throws RleException {
         for (final var character : line.toCharArray()) {
             if (character == '!') {
                 return true;
             }
             if (character >= '0' && character <= '9') {
                 this.count = this.count * 10 + character - '0';
-                requireSize(this.count <= MAX_EXTENT, number);
+                requireSize(this.count <= MAX_EXTENT, lineNumber);
             } else if (!Character.isWhitespace(character)) {
-                readRun(character, Math.max(1, this.count), number);
+                readRun(character, Math.max(1, this.count), lineNumber);
                 this.count = 0;
             }
         }
         return false;
     }
 
-    private void readRun(final char tag, final int length, final int number) throws RleException {
+    private void readRun(final char tag, final int length, final int lineNumber) throws RleException {
         switch (tag) {
             case 'b' -> this.x += length;
             case 'o' -> {
-                requireSize(length <= MAX_POPULATION - this.cells.size(), number);
+                requireSize(length <= MAX_POPULATION - this.cells.size(), lineNumber);
                 for (var index = 0; index < length; index++) {
                     this.cells.add(new Cell(this.x + index, this.y));
                 }
@@ -191,14 +194,14 @@ public final class RleReader {
                 this.x = 0;
                 this.y += length;
             }
-            default -> throw new RleException(Problem.INVALID_CHARACTER, number);
+            default -> throw new RleException(Problem.INVALID_CHARACTER, lineNumber);
         }
-        requireSize(this.x <= MAX_EXTENT && this.y <= MAX_EXTENT, number);
+        requireSize(this.x <= MAX_EXTENT && this.y <= MAX_EXTENT, lineNumber);
     }
 
-    private static void requireSize(final boolean allowed, final int number) throws RleException {
+    private static void requireSize(final boolean allowed, final int lineNumber) throws RleException {
         if (!allowed) {
-            throw new RleException(Problem.TOO_LARGE, number);
+            throw new RleException(Problem.TOO_LARGE, lineNumber);
         }
     }
 }

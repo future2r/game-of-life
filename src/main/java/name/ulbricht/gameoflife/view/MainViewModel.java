@@ -300,8 +300,7 @@ public final class MainViewModel {
     /// @param random  the source of random numbers
     public void fillRandomly(final double density, final RandomGenerator random) {
         stop();
-        this.name = "";
-        this.comments = List.of();
+        forgetDescription();
         replaceWorld(RandomFill.create(getViewport().visibleCells(), density, random), null);
     }
 
@@ -375,10 +374,7 @@ public final class MainViewModel {
         }
         this.folder = source.toAbsolutePath().getParent();
         try {
-            if (Files.size(source) > RleReader.MAX_FILE_SIZE) {
-                throw new RleException(RleException.Problem.TOO_LARGE, 1);
-            }
-            open(RleReader.read(Files.readAllBytes(source)), source);
+            open(readFile(source), source);
         } catch (final IOException e) {
             dialogs().showError(Messages.format("file.openFailed", source.getFileName(), describe(e)));
         } catch (final RleException e) {
@@ -435,6 +431,17 @@ public final class MainViewModel {
         }
     }
 
+    private static Pattern readFile(final Path source) throws IOException, RleException {
+        if (Files.size(source) > RleReader.MAX_FILE_SIZE) {
+            throw new RleException(RleException.Problem.TOO_LARGE, 1);
+        }
+        return RleReader.read(Files.readAllBytes(source));
+    }
+
+    /// Saves the current generation.
+    ///
+    /// @param target the file, or `null` to ask for one
+    /// @return `true` if the world was saved
     private boolean saveTo(final Path target) {
         // the simulation may go on while the dialog is open: save what was visible before
         final var pattern = toPattern();
@@ -459,6 +466,9 @@ public final class MainViewModel {
         return true;
     }
 
+    /// Asks for a file to save to and makes sure that its name has the extension.
+    ///
+    /// @return the file, or `null` if the user canceled
     private Path chooseTarget() {
         final var chosen = dialogs().chooseFileToSave(this.folder);
         if (chosen == null) {
@@ -471,7 +481,8 @@ public final class MainViewModel {
         }
         // not every system adds the extension, and then it has not asked about this file either
         final var extended = chosen.resolveSibling(fileName + FILE_EXTENSION);
-        return !Files.exists(extended) || dialogs().confirmOverwrite(extended) ? extended : null;
+        final var mayBeWritten = !Files.exists(extended) || dialogs().confirmOverwrite(extended);
+        return mayBeWritten ? extended : null;
     }
 
     /// Returns the dialogs to show one of them. The view does not see the mouse button being released over a
@@ -491,9 +502,11 @@ public final class MainViewModel {
     }
 
     private String createTitle() {
-        return (this.modified.get() ? "*" : "") + (this.file.get() == null
+        final var source = this.file.get();
+        final var text = source == null
                 ? Messages.format("application.title")
-                : Messages.format("application.titleWithFile", this.file.get().getFileName()));
+                : Messages.format("application.titleWithFile", source.getFileName());
+        return this.modified.get() ? "*" + text : text;
     }
 
     /// Starts the simulation, or stops it if it is running.
@@ -523,8 +536,7 @@ public final class MainViewModel {
     /// Stops the simulation and begins with an empty world and the rule the user chose last.
     public void clear() {
         stop();
-        this.name = "";
-        this.comments = List.of();
+        forgetDescription();
         applyRule(this.preferredRule);
         replaceWorld(Generation.EMPTY, null);
         fitView();
@@ -555,7 +567,7 @@ public final class MainViewModel {
     public void beginStroke(final Cell cell) {
         this.erasing = this.simulation.getCurrent().isAlive(cell);
         this.strokeEnd = cell;
-        apply(List.of(cell));
+        drawOrErase(List.of(cell));
     }
 
     /// Continues the stroke in a straight line. Does nothing if no stroke was begun.
@@ -565,7 +577,7 @@ public final class MainViewModel {
         if (this.strokeEnd != null && !cell.equals(this.strokeEnd)) {
             final var line = this.strokeEnd.lineTo(cell);
             this.strokeEnd = cell;
-            apply(line);
+            drawOrErase(line);
         }
     }
 
@@ -637,11 +649,16 @@ public final class MainViewModel {
         this.startUnsaved = false;
     }
 
+    private void forgetDescription() {
+        this.name = "";
+        this.comments = List.of();
+    }
+
     private void stop() {
         this.running.set(false);
     }
 
-    private void apply(final List<Cell> cells) {
+    private void drawOrErase(final List<Cell> cells) {
         final var current = this.simulation.getCurrent();
         edit(this.erasing ? current.without(cells) : current.with(cells));
         this.modified.set(true);

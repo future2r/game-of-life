@@ -29,11 +29,13 @@ import name.ulbricht.gameoflife.settings.WindowState;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MainViewModelTest {
 
     private static final long SECOND = 1_000_000_000;
+    private static final Rule HIGH_LIFE = Rule.parse("B36/S23");
 
     private final FixedDialogs dialogs = new FixedDialogs();
     private final TextClipboard clipboard = createClipboard();
@@ -113,8 +115,7 @@ class MainViewModelTest {
     @Test
     void drawnWorldIsTheNewStart() {
         this.viewModel.step();
-        this.viewModel.beginStroke(new Cell(50, 50));
-        this.viewModel.endStroke();
+        draw(new Cell(50, 50));
         final var drawn = this.viewModel.getSnapshot().generation();
         this.viewModel.step();
         this.viewModel.reset();
@@ -147,7 +148,7 @@ class MainViewModelTest {
 
     @Test
     void placingAddsThePatternAroundThePointer() {
-        final var pattern = new Pattern("", List.of(), Rule.parse("B36/S23"), Worlds.BLINKER);
+        final var pattern = new Pattern("", List.of(), HIGH_LIFE, Worlds.BLINKER);
         this.viewModel.edit(Generation.EMPTY);
         this.viewModel.beginPlacing(pattern);
         assertEquals(Optional.empty(), this.viewModel.getPreview());
@@ -168,10 +169,9 @@ class MainViewModelTest {
     @Test
     void openReplacesWorldAndRule() {
         final var file = Path.of("test.rle");
-        final var pattern = new Pattern("Name", List.of("#C Comment"), Rule.parse("B36/S23"), Worlds.BLINKER);
+        final var pattern = new Pattern("Name", List.of("#C Comment"), HIGH_LIFE, Worlds.BLINKER);
         this.viewModel.toggleRunning();
-        this.viewModel.beginStroke(new Cell(9, 9));
-        this.viewModel.endStroke();
+        draw(new Cell(9, 9));
         this.viewModel.open(pattern, file);
 
         assertFalse(this.viewModel.isRunning());
@@ -183,19 +183,18 @@ class MainViewModelTest {
         assertEquals(pattern.comments(), this.viewModel.toPattern().comments());
 
         this.viewModel.clear();
-        assertEquals(null, this.viewModel.fileProperty().get());
+        assertNull(this.viewModel.fileProperty().get());
         assertEquals("", this.viewModel.toPattern().name());
     }
 
     @Test
     void onlyDrawingAndPlacingModify(@TempDir final Path folder) {
         this.viewModel.step();
-        this.viewModel.changeRule(Rule.parse("B36/S23"));
+        this.viewModel.changeRule(HIGH_LIFE);
         this.viewModel.fillRandomly(0.3, new Random(1));
         assertFalse(this.viewModel.modifiedProperty().get());
 
-        this.viewModel.beginStroke(new Cell(0, 0));
-        this.viewModel.endStroke();
+        draw(new Cell(0, 0));
         assertTrue(this.viewModel.modifiedProperty().get());
         this.viewModel.step();
         assertTrue(this.viewModel.modifiedProperty().get());
@@ -239,7 +238,7 @@ class MainViewModelTest {
         draw(new Cell(9, 9));
         this.viewModel.step();
         this.viewModel.save();
-        this.viewModel.changeRule(Rule.parse("B36/S23"));
+        this.viewModel.changeRule(HIGH_LIFE);
         this.viewModel.step();
         this.viewModel.reset();
 
@@ -284,7 +283,7 @@ class MainViewModelTest {
         this.viewModel.paste();
         this.viewModel.place(new Cell(0, 0));
 
-        assertEquals(null, this.viewModel.placingProperty().get());
+        assertNull(this.viewModel.placingProperty().get());
         assertFalse(this.viewModel.modifiedProperty().get());
     }
 
@@ -327,7 +326,7 @@ class MainViewModelTest {
         assertTrue(this.dialogs.getError().contains("test.rle"));
         assertShows(drawn, 0);
         assertTrue(this.viewModel.modifiedProperty().get());
-        assertEquals(null, this.viewModel.fileProperty().get());
+        assertNull(this.viewModel.fileProperty().get());
     }
 
     @Test
@@ -359,12 +358,10 @@ class MainViewModelTest {
         this.dialogs.setFile(file);
         final var cells = IntStream.range(0, 1_000_001).mapToObj(index -> new Cell(index % 1_000, index / 1_000));
         this.viewModel.edit(Generation.of(cells.toList()));
-        this.viewModel.beginStroke(new Cell(0, 0));
-        this.viewModel.endStroke();
+        draw(new Cell(0, 0));
         assertTrue(this.viewModel.save());
 
-        this.viewModel.beginStroke(new Cell(0, 0));
-        this.viewModel.endStroke();
+        draw(new Cell(0, 0));
         assertFalse(this.viewModel.save());
         assertEquals(Messages.format("file.tooLarge", RleReader.MAX_POPULATION, RleReader.MAX_EXTENT),
                 this.dialogs.getError());
@@ -422,7 +419,7 @@ class MainViewModelTest {
         this.clipboard.setText(null);
         this.viewModel.paste();
         assertFalse(this.dialogs.getError().isEmpty());
-        assertEquals(null, this.viewModel.placingProperty().get());
+        assertNull(this.viewModel.placingProperty().get());
     }
 
     @Test

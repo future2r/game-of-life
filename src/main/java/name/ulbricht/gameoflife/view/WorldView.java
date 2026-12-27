@@ -117,16 +117,16 @@ public final class WorldView extends Region {
 
     private void drawCells(final GraphicsContext graphics, final Generation generation) {
         final var viewport = this.viewModel.getViewport();
-        final var first = viewport.toCell(0, 0);
-        final var last = viewport.toCell(getWidth(), getHeight());
+        final var visible = viewport.visibleCells();
         graphics.setFill(this.cellColor.get());
         for (final var cell : generation.cells()) {
-            if (cell.x() >= first.x() && cell.x() <= last.x() && cell.y() >= first.y() && cell.y() <= last.y()) {
+            if (visible.contains(cell)) {
                 // snapped edges keep the cells sharp and without gaps at every zoom
                 final var left = snapPositionX(viewport.toScreenX(cell.x()));
                 final var top = snapPositionY(viewport.toScreenY(cell.y()));
-                graphics.fillRect(left, top, snapPositionX(viewport.toScreenX(cell.x() + 1)) - left,
-                        snapPositionY(viewport.toScreenY(cell.y() + 1)) - top);
+                final var right = snapPositionX(viewport.toScreenX(cell.x() + 1));
+                final var bottom = snapPositionY(viewport.toScreenY(cell.y() + 1));
+                graphics.fillRect(left, top, right - left, bottom - top);
             }
         }
     }
@@ -138,13 +138,12 @@ public final class WorldView extends Region {
         if (opacity == 0 || !this.viewModel.gridVisibleProperty().get()) {
             return;
         }
-        final var first = viewport.toCell(0, 0);
-        final var last = viewport.toCell(getWidth(), getHeight());
+        final var visible = viewport.visibleCells();
         graphics.setFill(this.gridColor.get().deriveColor(0, 1, 1, opacity));
-        for (var x = first.x(); x <= last.x(); x++) {
+        for (var x = visible.minX(); x <= visible.maxX(); x++) {
             graphics.fillRect(snapPositionX(viewport.toScreenX(x)), 0, 1, getHeight());
         }
-        for (var y = first.y(); y <= last.y(); y++) {
+        for (var y = visible.minY(); y <= visible.maxY(); y++) {
             graphics.fillRect(0, snapPositionY(viewport.toScreenY(y)), getWidth(), 1);
         }
     }

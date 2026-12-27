@@ -13,6 +13,7 @@ import name.ulbricht.gameoflife.model.Worlds;
 import name.ulbricht.gameoflife.pattern.PatternLibrary.Category;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,7 +35,7 @@ class PatternLibraryTest {
         final var pattern = PatternLibrary.load(id);
 
         assertEquals(Rule.CONWAY, pattern.rule());
-        assertTrue(!pattern.name().isEmpty());
+        assertFalse(pattern.name().isEmpty());
         final var bounds = pattern.cells().bounds().orElseThrow();
         assertEquals(0, bounds.minX());
         assertEquals(0, bounds.minY());

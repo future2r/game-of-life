@@ -67,22 +67,25 @@ public final class IconGenerator {
         writeIcns(ICNS_FILE, ICNS_SIZES, ICNS_TYPES);
     }
 
-    /// Draws the motif: a glider, the best known pattern of the Game of Life, on a dark rounded square. Above
-    /// 24 pixels the dead cells are visible too. All cells are aligned to whole pixels, so their edges and the
-    /// gaps between them stay sharp.
+    /// Draws a dark rounded square with a vertical gradient.
     ///
     /// @param g the graphics to draw on, with antialiasing on and a transparent background
     /// @param size the width and height of the icon in pixels
-    private static void draw(final Graphics2D g, final int size) {
-        final var small = size <= 24;
-
-        // Background: a rounded square with a vertical gradient
+    private static void drawBackground(final Graphics2D g, final int size) {
         final var inset = size * 0.03;
         final var extent = size - 2 * inset;
         g.setPaint(new GradientPaint(0, (float) inset, new Color(0x2B4560), 0, (float) (size - inset),
                 new Color(0x142030)));
         g.fill(new RoundRectangle2D.Double(inset, inset, extent, extent, size * 0.44, size * 0.44));
+    }
 
+    /// Draws the motif: a glider, the best known pattern of the Game of Life. Above 24 pixels the dead cells are
+    /// visible too. All cells are aligned to whole pixels, so their edges and the gaps between them stay sharp.
+    ///
+    /// @param g the graphics to draw on, with antialiasing on
+    /// @param size the width and height of the icon in pixels
+    private static void drawGlider(final Graphics2D g, final int size) {
+        final var small = size <= 24;
         final var gap = Math.max(1, Math.round(size * 0.035f));
         final var cellSize = Math.round((size * 0.70f - 2 * gap) / 3);
         final var margin = (size - 3 * cellSize - 2 * gap) / 2;
@@ -112,7 +115,8 @@ public final class IconGenerator {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            draw(g, size);
+            drawBackground(g, size);
+            drawGlider(g, size);
         } finally {
             g.dispose();
         }
