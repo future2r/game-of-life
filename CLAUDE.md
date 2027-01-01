@@ -23,7 +23,7 @@ Explores Conway's Game of Life and related rules in an unbounded world, with Jav
 - Doc comments are Markdown only (`///`, JEP 467); never write `/** */`.
 - Local variables use `var` wherever the type stays exactly the same (not with `null`, lambdas, array initializers,
   numeric widening or boxing).
-- `final` wherever possible: local variables, parameters and catch parameters that are not reassigned. Every instance
+- `final` wherever possible: local and pattern variables, parameters and catch parameters that are not reassigned. Every instance
   field is accessed with `this.` (Checkstyle enforces both).
 - `Main` in the root package only launches the application; the JavaFX application class is `<Name>App`.
 - Settings are stored with `java.util.prefs` under the node `name/ulbricht/<artifactId>`; tests use the in-memory
